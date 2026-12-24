@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import logging
 import re
 import secrets
 import socket
@@ -19,6 +20,7 @@ from typing import Any
 
 import segno
 from aiohttp import ClientSession, WSMsgType, web
+from aiohttp.http_exceptions import BadHttpMessage
 
 from . import runtime
 from .names import pick_colour, pick_name
@@ -43,6 +45,14 @@ CONTENT_TYPES = {
 class JobError(RuntimeError):
     """Your function raised an error on a phone. The message has its traceback."""
 
+
+def _not_garbage(record: logging.LogRecord) -> bool:
+    # Phone browsers often try https:// first, then fall back to http://. The
+    # failed try shows up here as an unreadable request. It's harmless, so skip it.
+    return not (record.exc_info and isinstance(record.exc_info[1], BadHttpMessage))
+
+
+logging.getLogger("aiohttp.server").addFilter(_not_garbage)
 
 
 @dataclass(eq=False)
