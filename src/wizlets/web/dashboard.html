@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wizlets dashboard</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/wizard.css">
+<link rel="stylesheet" href="/static/dashboard.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1 id="title">Waiting for a spell</h1>
+      <p id="status" role="status">Connecting</p>
+    </header>
+    <div id="stage">
+      <canvas id="view"></canvas>
+      <p id="reveal" hidden></p>
+    </div>
+  </main>
+  <aside>
+    <p class="brand">Wizlets</p>
+    <div class="door"><div id="qr"></div></div>
+    <p class="scan">Scan to step inside</p>
+    <p id="url"></p>
+    <dl>
+      <div><dt>Pieces</dt><dd id="pieces">0</dd></div>
+      <div><dt>Seconds</dt><dd id="seconds">0.0</dd></div>
+    </dl>
+  </aside>
+  <section aria-label="Wizlets here">
+    <ul id="wizlets"></ul>
+    <p id="lonely">No wizlets yet. Scan the door with your phone to be the first.</p>
+  </section>
+  <script src="/static/wizard.js"></script>
+  <script src="/static/dashboard.js"></script>
+</body>
+</html>

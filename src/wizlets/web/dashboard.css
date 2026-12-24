@@ -1,0 +1,84 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+body {
+  height: 100vh; min-height: 680px; overflow: hidden; background: #26347c; color: var(--cream);
+  font-family: "Bricolage", system-ui, sans-serif; font-size: 18px;
+  display: grid; gap: 0 36px; padding: 22px 36px 0;
+  grid-template: "main side" minmax(0, 1fr) "snow snow" 178px / minmax(0, 1fr) 220px;
+}
+main, aside, section { position: relative; }
+
+main { grid-area: main; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; }
+h1, .brand, dd, #reveal { font-family: "Grenze", serif; }
+h1 { font-size: clamp(36px, 4.4vw, 64px); font-weight: 650; line-height: 1; white-space: nowrap; }
+#status { font-weight: 600; text-align: right; line-height: 1.15; }
+
+/* A frozen mirror. The spell appears inside it. */
+#stage {
+  position: relative; min-height: 0; display: grid; place-items: center; overflow: hidden;
+  background: var(--night); border: 9px solid #cfe2ff; border-radius: 30px;
+}
+#view { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; }
+#reveal {
+  position: relative; padding: 0 .4em .1em; border-radius: .2em; background: var(--candle); color: var(--night);
+  font-size: clamp(64px, 12vw, 170px); font-weight: 750; line-height: 1.1;
+}
+
+aside { grid-area: side; display: flex; flex-direction: column; }
+.brand { font-size: 46px; font-weight: 750; line-height: 1; margin-bottom: 12px; }
+/* The way in: an arched door with a light on behind it. */
+.door { background: var(--candle); padding: 72px 20px 20px; border-radius: 110px 110px 14px 14px; }
+#qr { background: #fff; padding: 12px; border-radius: 8px; }
+#qr svg { display: block; width: 100%; height: auto; }
+.scan { font-size: 20px; font-weight: 700; margin-top: 10px; }
+#url { font-size: 13px; overflow-wrap: anywhere; }
+dl { margin-top: auto; }
+dl div { display: flex; align-items: baseline; justify-content: space-between; border-top: 2px solid #5568c0; }
+dt { font-weight: 600; }
+dd { font-size: 40px; font-weight: 700; line-height: 1.1; }
+
+/* The snowy hill the wizlets stand on. */
+section {
+  grid-area: snow; margin: 0 -36px; padding: 0 36px 14px; min-width: 0; color: var(--night);
+  display: flex; align-items: flex-end;
+}
+section::before {
+  content: ""; position: absolute; inset: 62px 0 0; background: #eaf2ff;
+  clip-path: ellipse(75% 160% at 38% 160%);
+}
+#wizlets { position: relative; display: flex; gap: 14px; list-style: none; overflow-x: auto; overflow-y: hidden; padding-top: 8px; }
+#wizlets li { flex: 0 0 auto; width: 104px; text-align: center; font-size: 14px; font-weight: 600; line-height: 1.1; }
+.post { position: relative; width: 84px; margin: 0 auto 4px; }
+.post .wizard { display: block; width: 100%; height: 105px; }
+.post b {
+  position: absolute; right: -10px; bottom: 6px; min-width: 28px; padding: 2px 7px; border-radius: 14px;
+  background: var(--night); color: #fff; font-size: 14px; font-variant-numeric: tabular-nums;
+}
+#wizlets li > span { display: block; min-height: 2.2em; }
+#lonely { position: relative; font-size: 22px; font-weight: 600; padding-bottom: 34px; }
+#wizlets:not(:empty) + #lonely { display: none; }
+
+/* Poof. Only the hat is left behind in the snow. */
+.gone .body, .gone .sparks, .gone b { display: none !important; }
+.gone .hat { transform: translateY(74px); }
+.gone > span { opacity: .55; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #wizlets li { animation: arrive .4s cubic-bezier(.2, 1.4, .4, 1); }
+  #reveal { animation: arrive .4s cubic-bezier(.2, 1.4, .4, 1); }
+  .hat { transition: transform .45s cubic-bezier(.5, 0, .9, .6); }
+}
+@keyframes arrive { from { transform: translateY(40px) scale(.6); opacity: 0; } }
+
+@media (max-width: 760px) {
+  body { height: auto; min-height: 100vh; padding: 20px 20px 0; grid-template: "main" auto "side" auto "snow" 178px / minmax(0, 1fr); gap: 20px; }
+  header { flex-direction: column; gap: 4px; }
+  h1 { white-space: normal; }
+  #status { text-align: left; }
+  #stage { height: 62vw; }
+  .door { width: 220px; }
+  dl { margin-top: 16px; }
+  section { margin: 0 -20px; padding: 0 20px 14px; }
+}

@@ -1,0 +1,291 @@
+const find = (id) => document.getElementById(id);
+const canvas = find("view");
+const pen = canvas.getContext("2d");
+const EMPTY = "#222d66";
+
+const wizlets = new Map(); // id -> { name, colour, pieces, item, wizard, badge }
+let job = null;
+let view = null;
+let done = 0;
+let startedAt = null;
+
+// ---- views: how a job is drawn. Each one has started(), finished() and returned(). ----
+
+// Cells laid out in a grid, coloured by whoever did them. Works for any job.
+class GridView {
+  constructor({ total }) {
+    const box = find("stage").getBoundingClientRect();
+    this.columns = Math.ceil(Math.sqrt((total * box.width) / box.height));
+    this.rows = Math.ceil(total / this.columns);
+    this.size = Math.max(6, Math.floor(1400 / this.columns));
+    canvas.width = this.columns * this.size;
+    canvas.height = this.rows * this.size;
+    for (let piece = 0; piece < total; piece++) this.returned(piece);
+  }
+  cell(piece, colour, inset) {
+    const x = (piece % this.columns) * this.size;
+    const y = Math.floor(piece / this.columns) * this.size;
+    const gap = this.size * inset;
+    pen.clearRect(x, y, this.size, this.size);
+    pen.fillStyle = colour;
+    pen.beginPath();
+    pen.roundRect(x + gap, y + gap, this.size - 2 * gap, this.size - 2 * gap, this.size * 0.16);
+    pen.fill();
+  }
+  returned(piece) { this.cell(piece, EMPTY, 0.08); }
+  started(piece, colour) { this.cell(piece, colour, 0.32); }
+  finished(piece, colour) { this.cell(piece, colour, 0.08); }
+}
+
+// A grid where most pieces come back empty and one of them has the answer.
+class HuntView extends GridView {
+  finished(piece, colour, value) {
+    super.finished(piece, colour);
+    if (value !== null) {
+      find("reveal").textContent = value;
+      find("reveal").hidden = false;
+    }
+  }
+}
+
+// Pieces are tiles of a picture. Results are raw RGB bytes.
+class ImageView {
+  constructor({ view }) {
+    this.tiles = view.tiles; // [x, y, width, height] for each piece
+    canvas.width = view.width;
+    canvas.height = view.height;
+    pen.fillStyle = EMPTY;
+    pen.fillRect(0, 0, view.width, view.height);
+  }
+  fill(piece, colour) {
+    const [x, y, width, height] = this.tiles[piece];
+    pen.fillStyle = colour;
+    pen.fillRect(x, y, width, height);
+  }
+  returned(piece) { this.fill(piece, EMPTY); }
+  started(piece, colour) { this.fill(piece, colour); }
+  finished(piece, _colour, value) {
+    const [x, y, width, height] = this.tiles[piece];
+    const rgb = atob(value.__bytes__);
+    const image = pen.createImageData(width, height);
+    for (let from = 0, to = 0; from < rgb.length; from += 3, to += 4) {
+      image.data[to] = rgb.charCodeAt(from);
+      image.data[to + 1] = rgb.charCodeAt(from + 1);
+      image.data[to + 2] = rgb.charCodeAt(from + 2);
+      image.data[to + 3] = 255;
+    }
+    pen.putImageData(image, x, y);
+  }
+}
+
+// A table of scores from 0 to 1. Brighter is better, and the best one gets a ring.
+class HeatView {
+  constructor({ view }) {
+    Object.assign(this, view); // rows, columns, row_name, column_name
+    this.wide = 128;
+    this.tall = 72;
+    this.left = 170;
+    this.top = 84;
+    this.best = null;
+    this.scores = [];
+    canvas.width = this.left + this.columns.length * this.wide + 24;
+    canvas.height = this.top + this.rows.length * this.tall + 24;
+    pen.fillStyle = "#fff";
+    pen.font = "600 22px Bricolage, sans-serif";
+    pen.textBaseline = "middle";
+    pen.textAlign = "center";
+    pen.fillText(this.column_name, this.left + (this.columns.length * this.wide) / 2, 26);
+    this.columns.forEach((name, i) => pen.fillText(name, this.left + (i + 0.5) * this.wide, 62));
+    pen.textAlign = "right";
+    this.rows.forEach((name, i) => pen.fillText(name, this.left - 18, this.top + (i + 0.5) * this.tall));
+    pen.textAlign = "left";
+    pen.fillText(this.row_name, 20, 62);
+    for (let piece = 0; piece < this.rows.length * this.columns.length; piece++) this.returned(piece);
+  }
+  box(piece) {
+    const x = this.left + (piece % this.columns.length) * this.wide;
+    const y = this.top + Math.floor(piece / this.columns.length) * this.tall;
+    return [x + 3, y + 3, this.wide - 6, this.tall - 6];
+  }
+  cell(piece, colour) {
+    const [x, y, wide, tall] = this.box(piece);
+    pen.fillStyle = colour;
+    pen.clearRect(x - 3, y - 3, wide + 6, tall + 6);
+    pen.beginPath();
+    pen.roundRect(x, y, wide, tall, 10);
+    pen.fill();
+  }
+  returned(piece) { this.cell(piece, EMPTY); }
+  started(piece, colour) { this.cell(piece, colour); }
+  finished(piece, _colour, score) {
+    this.scores[piece] = score;
+    const previous = this.best;
+    if (previous === null || score > this.scores[previous]) this.best = piece;
+    this.score(piece);
+    if (previous !== null && previous !== this.best) this.score(previous);
+  }
+  score(piece) {
+    const score = this.scores[piece];
+    // Deep blue to ice to candlelight. 0.5 is a coin flip, so that's the bottom of the scale.
+    const place = Math.min(1, Math.max(0, (score - 0.5) * 2)) ** 3;
+    const [from, to, part] = place < 0.5 ? ["#3a4cae", "#a9d8ff", place * 2] : ["#a9d8ff", "#ffd166", place * 2 - 1];
+    this.cell(piece, `color-mix(in oklab, ${to} ${Math.round(part * 100)}%, ${from})`);
+    const [x, y, wide, tall] = this.box(piece);
+    pen.fillStyle = place > 0.3 ? "#141c44" : "#fff";
+    pen.textAlign = "center";
+    pen.fillText(`${(score * 100).toFixed(1)}%`, x + wide / 2, y + tall / 2);
+    if (piece === this.best) {
+      pen.strokeStyle = "#fff";
+      pen.lineWidth = 5;
+      pen.stroke();
+    }
+  }
+}
+
+const VIEWS = { grid: GridView, hunt: HuntView, image: ImageView, heat: HeatView };
+
+// ---- wizlets along the bottom ----
+
+function addWizlet({ id, name, colour, ready, pieces }, here = true) {
+  const item = document.createElement("li");
+  const post = document.createElement("div");
+  const label = document.createElement("span");
+  const badge = document.createElement("b");
+  const wizard = makeWizard(ready ? "awake" : "asleep", hasBeard(name));
+  post.className = "post";
+  post.style.setProperty("--colour", colour);
+  badge.textContent = pieces;
+  label.textContent = name;
+  post.append(wizard, badge);
+  item.append(post, label);
+  wizlets.set(id, { name, colour, pieces, item, wizard, badge });
+  if (here) find("wizlets").append(item);
+}
+
+function mood(id, next) {
+  const wizlet = wizlets.get(id);
+  if (wizlet) wizlet.wizard.dataset.mood = next;
+}
+
+function countHere() {
+  return document.querySelectorAll("#wizlets li:not(.gone)").length;
+}
+
+function headcount() {
+  const here = countHere();
+  return here === 1 ? "1 wizlet casting" : `${here} wizlets casting`;
+}
+
+// ---- messages from the party ----
+
+function setJob(next) {
+  job = next;
+  done = 0;
+  startedAt = null;
+  view = new VIEWS[job.view.kind](job);
+  find("title").textContent = job.title;
+  find("reveal").hidden = true;
+  find("seconds").textContent = "0.0";
+  for (const wizlet of wizlets.values()) {
+    wizlet.pieces = 0;
+    wizlet.badge.textContent = 0;
+  }
+  showProgress();
+}
+
+function showProgress() {
+  find("pieces").textContent = job ? `${done}/${job.total}` : 0;
+}
+
+function pieceDone(piece, id, value) {
+  const wizlet = wizlets.get(id);
+  done += 1;
+  view.finished(piece, wizlet.colour, value ? JSON.parse(value) : null);
+  showProgress();
+}
+
+const onMessage = {
+  hello(state) {
+    find("url").textContent = state.url;
+    find("qr").innerHTML = state.qr;
+    find("wizlets").replaceChildren();
+    wizlets.clear();
+    job = null;
+    for (const wizlet of state.wizlets) addWizlet(wizlet, state.here.includes(wizlet.id));
+    find("status").textContent = "Waiting for a spell";
+    if (!state.job) return showProgress();
+    setJob(state.job);
+    for (const wizlet of state.wizlets) {
+      wizlets.get(wizlet.id).pieces = wizlet.pieces;
+      wizlets.get(wizlet.id).badge.textContent = wizlet.pieces;
+    }
+    for (const [piece, id] of state.running) view.started(piece, wizlets.get(id).colour);
+    for (const [piece, id, value] of state.done) pieceDone(piece, id, value);
+    if (state.elapsed !== null) startedAt = performance.now() - state.elapsed * 1000;
+    find("status").textContent = startedAt === null ? "Waiting for wizlets" : headcount();
+  },
+  join({ wizlet }) {
+    addWizlet(wizlet);
+    if (startedAt !== null) find("status").textContent = headcount();
+  },
+  ready({ wizlet }) { mood(wizlet, "awake"); },
+  leave({ wizlet, returned }) {
+    mood(wizlet, "gone");
+    const { item } = wizlets.get(wizlet);
+    item.classList.add("gone");
+    setTimeout(() => item.remove(), 4000);
+    if (view) returned.forEach((piece) => view.returned(piece));
+    if (startedAt !== null) find("status").textContent = headcount();
+  },
+  job({ job, needs }) {
+    setJob(job);
+    find("status").textContent = needs === 1 ? "Starts when the first wizlet is ready" : `Starts when ${needs} wizlets are ready`;
+  },
+  go() {
+    startedAt = performance.now();
+    find("status").textContent = headcount();
+  },
+  start({ piece, wizlet }) {
+    view.started(piece, wizlets.get(wizlet).colour);
+    mood(wizlet, "busy");
+  },
+  done({ piece, wizlet, value }) {
+    pieceDone(piece, wizlet, value);
+    const worker = wizlets.get(wizlet);
+    worker.pieces += 1;
+    worker.badge.textContent = worker.pieces;
+  },
+  finish({ seconds }) {
+    startedAt = null;
+    find("seconds").textContent = seconds.toFixed(1);
+    const best = [...wizlets.values()].reduce((a, b) => (b.pieces > a.pieces ? b : a));
+    find("status").textContent = `Done. ${best.name} cast the most.`;
+    for (const id of wizlets.keys()) if (!wizlets.get(id).item.classList.contains("gone")) mood(id, "happy");
+  },
+  failed({ error }) {
+    startedAt = null;
+    find("status").textContent = `The spell fizzled: ${error.trim().split("\n").pop()}`;
+  },
+};
+
+function connect() {
+  const socket = new WebSocket(`ws://${location.host}${location.pathname}/ws`);
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    onMessage[message.type](message);
+  };
+  socket.onclose = () => {
+    startedAt = null;
+    find("status").textContent = "The party has ended";
+    setTimeout(connect, 2000);
+  };
+}
+
+letItSnow(60);
+
+setInterval(() => {
+  if (startedAt !== null) find("seconds").textContent = ((performance.now() - startedAt) / 1000).toFixed(1);
+}, 100);
+
+// The table view writes on the canvas, so its font has to be there first.
+document.fonts.load("600 22px Bricolage").finally(connect);
