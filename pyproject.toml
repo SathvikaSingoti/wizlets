@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "wizlets"
+version = "0.1.0"
+description = "Turn every phone in the room into one computer. Scan a QR code, run my Python."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "src/wizlets/web/OFL.txt"]
+requires-python = ">=3.11"
+authors = [{ name = "Sathvika Singoti" }]
+keywords = ["distributed-computing", "pyodide", "webassembly", "volunteer-computing", "map"]
+dependencies = ["aiohttp>=3.9", "segno>=1.6"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+wizlets = "wizlets.cli:main"
+
+[project.urls]
+Repository = "https://github.com/SathvikaSingoti/wizlets"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/wizlets"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B905"]  # zip() without strict= reads better in code people send to phones
