@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A question, or stuck setting up
+    url: https://github.com/SathvikaSingoti/wizlets/discussions
+    about: Ask in Discussions. Other people probably have the same question.

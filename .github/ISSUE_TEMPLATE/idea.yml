@@ -1,0 +1,26 @@
+name: An idea
+description: A new demo, a dashboard view, or a feature
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Not sure if it fits? Ask in [Discussions](https://github.com/SathvikaSingoti/wizlets/discussions) first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you add?
+    validations:
+      required: true
+  - type: textarea
+    id: who
+    attributes:
+      label: Who would use it, and when?
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: Would you like to build it?
+      options:
+        - Yes, once we agree on it
+        - No, it's just an idea

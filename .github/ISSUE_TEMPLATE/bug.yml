@@ -1,0 +1,37 @@
+name: Something broke
+description: Wizlets did something it shouldn't, on the laptop or on a phone
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I see it too?
+      description: The command or code you ran. Paste the full error if there was one.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: laptop
+    attributes:
+      label: Laptop
+      placeholder: Windows 11, Python 3.12
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and browser, if one was involved
+      placeholder: Android 14, Chrome 131
+  - type: dropdown
+    id: fix
+    attributes:
+      label: Would you like to fix it?
+      options:
+        - Yes, assign me
+        - No, just reporting it
