@@ -183,6 +183,7 @@ function setJob(next) {
   done = 0;
   startedAt = null;
   view = new VIEWS[job.view.kind](job);
+  canvas.classList.toggle("picture", job.view.kind === "image");
   find("title").textContent = job.title;
   find("reveal").hidden = true;
   find("seconds").textContent = "0.0";
