@@ -18,7 +18,7 @@ If the tests pass and tiles start appearing, you're ready.
 
 ## Claim an issue
 
-1. Find an [open issue](https://github.com/SathvikaSingoti/wizlets/issues) with no one assigned. If it's your first time here, start with one labelled `easy`.
+1. Find an [open issue](https://github.com/SathvikaSingoti/wizlets/issues) with no one assigned. If it's your first time here, start with one labelled `Easy`.
 2. Comment that you'd like it, and say in a line how you'd go about it. Wait until I assign you before you start, so two people don't do the same work.
 3. Take one issue at a time. Once your pull request is merged, pick the next one.
 4. If there's no pull request or update after **five days**, I'll open the issue up for someone else. No hard feelings, and you can always ask for it back. If you need more time, just say so in the issue.
@@ -30,15 +30,15 @@ Stuck, or not sure what an issue means? Ask in the issue itself, or in [Discussi
 
 | Label | Roughly |
 |---|---|
-| `easy` | A few hours. One or two files, and the issue says where to look. |
-| `medium` | A day or two. You'll need to read a couple of files first. |
-| `hard` | Touches the scheduler or how phones and the laptop talk. Talk it through in the issue first. |
+| `Easy` | A few hours. One or two files, and the issue says where to look. |
+| `Medium` | A day or two. You'll need to read a couple of files first. |
+| `Hard` | Touches the scheduler or how phones and the laptop talk. Talk it through in the issue first. |
 | `good first issue` | A good place to start if you're new to open source. |
 
 ### KWoC and SWoC
 
 - **KWoC** counts your merged pull requests by itself. Open them from the GitHub account you registered with, and don't change your username during the program.
-- **SWoC** scores by difficulty. I add the SWoC label and level to your pull request when I merge it, so you don't need to ask.
+- **SWoC** scores by difficulty: Easy +20, Medium +30, Hard +40. I add `SWoC27` and the level to your pull request when I merge it, so you don't need to ask.
 
 ## Add a demo
 

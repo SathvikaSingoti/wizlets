@@ -24,4 +24,4 @@ add a screenshot or a short screen recording. For sounds, a recording with sound
 - [ ] I've read and run every line I'm sending, including anything an AI tool helped with
 
 <!-- Taking part in KWoC or SWoC? You don't need to do anything else here.
-KWoC counts merged PRs on its own, and I add the SWoC level label when I merge. -->
+KWoC counts merged PRs on its own, and I add the SWoC labels when I merge. -->
