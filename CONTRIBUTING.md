@@ -16,11 +16,29 @@ wizlets demo fractal --fake 4
 
 If the tests pass and tiles start appearing, you're ready.
 
-## Pick something
+## Claim an issue
 
-1. Find an [open issue](https://github.com/SathvikaSingoti/wizlets/issues) and comment that you'd like it. Wait to be assigned, so two people don't do the same work.
-2. If you go quiet for five days, it opens up again. No hard feelings.
-3. Got your own idea? Open an issue first so we can agree on it.
+1. Find an [open issue](https://github.com/SathvikaSingoti/wizlets/issues) with no one assigned. If it's your first time here, start with one labelled `easy`.
+2. Comment that you'd like it, and say in a line how you'd go about it. Wait until I assign you before you start, so two people don't do the same work.
+3. Take one issue at a time. Once your pull request is merged, pick the next one.
+4. If there's no pull request or update after **five days**, I'll open the issue up for someone else. No hard feelings, and you can always ask for it back. If you need more time, just say so in the issue.
+5. Got your own idea? Open an issue first so we can agree on it before you build it.
+
+Stuck, or not sure what an issue means? Ask in the issue itself, or in [Discussions](https://github.com/SathvikaSingoti/wizlets/discussions).
+
+### What the labels mean
+
+| Label | Roughly |
+|---|---|
+| `easy` | A few hours. One or two files, and the issue says where to look. |
+| `medium` | A day or two. You'll need to read a couple of files first. |
+| `hard` | Touches the scheduler or how phones and the laptop talk. Talk it through in the issue first. |
+| `good first issue` | A good place to start if you're new to open source. |
+
+### KWoC and SWoC
+
+- **KWoC** counts your merged pull requests by itself. Open them from the GitHub account you registered with, and don't change your username during the program.
+- **SWoC** scores by difficulty. I add the SWoC label and level to your pull request when I merge it, so you don't need to ask.
 
 ## Add a demo
 
@@ -75,8 +93,22 @@ ruff check .
 pytest
 ```
 
+- Work on a branch in your fork, not on `main`.
 - One change per pull request, with a test if it changes behaviour.
-- If it changes how something looks, add a screenshot.
-- Using AI tools is fine. You should still be able to explain every line, because I'll ask.
+- Write `Closes #12` (your issue's number) in the description, so the issue closes when it's merged.
+- If it changes how something looks, add a screenshot or a short screen recording.
+- Fill in the pull request template. It's short.
 
-I try to reply within a day.
+## How review works
+
+I usually reply within two days. If it's been three and you haven't heard from me, ping me in the pull request.
+
+I'll leave comments on specific lines. Push your fixes to the same branch and the pull request updates by itself, so there's no need to open a new one. Most pull requests take a round or two, and that's normal. When it's ready, I squash-merge it, so your commits can be as messy as you like.
+
+## Using AI tools
+
+That's fine. Read and run everything you send, and be ready to explain it in review. Pull requests that clearly weren't read or tested get closed, and you're welcome to try again.
+
+## Be kind
+
+Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).

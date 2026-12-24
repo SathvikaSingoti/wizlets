@@ -109,7 +109,7 @@ average_roll.local(1)  # run it on your laptop, to check it first
 
 ## Contributing
 
-Adding a demo takes one file, and you don't need a phone to test it. Start with [CONTRIBUTING.md](CONTRIBUTING.md), and ask anything in [Discussions](https://github.com/SathvikaSingoti/wizlets/discussions).
+Adding a demo takes one file, and you don't need a phone to test it. Start with [CONTRIBUTING.md](CONTRIBUTING.md), pick an [`easy` issue](https://github.com/SathvikaSingoti/wizlets/issues?q=is%3Aissue+is%3Aopen+label%3Aeasy+no%3Aassignee), and ask anything in [Discussions](https://github.com/SathvikaSingoti/wizlets/discussions).
 
 ## Credits
 
