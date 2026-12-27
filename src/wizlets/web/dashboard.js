@@ -8,6 +8,7 @@ let job = null;
 let view = null;
 let done = 0;
 let startedAt = null;
+let waiting = "Waiting for a spell";
 
 // ---- views: how a job is drawn. Each one has started(), finished() and returned(). ----
 
@@ -157,8 +158,22 @@ function addWizlet({ id, name, colour, ready, pieces }, here = true) {
   badge.textContent = pieces;
   label.textContent = name;
   post.append(wizard, badge);
-  item.append(post, label);
-  wizlets.set(id, { name, colour, pieces, item, wizard, badge });
+  const gettingReady = document.createElement("small");
+  gettingReady.className = "getting-ready";
+  gettingReady.textContent = "getting their wand ready…";
+  gettingReady.hidden = ready;
+  item.append(post, label, gettingReady);
+  wizlets.set(id, {
+    name,
+    colour,
+    pieces,
+    item,
+    wizard,
+    badge,
+    ready,
+    here,
+    gettingReady,
+  });
   if (here) find("wizlets").append(item);
 }
 
@@ -174,6 +189,17 @@ function countHere() {
 function headcount() {
   const here = countHere();
   return here === 1 ? "1 wizlet casting" : `${here} wizlets casting`;
+}
+
+function showStatus() {
+  const gettingReady = [...wizlets.values()].filter(
+    (wizlet) => wizlet.here && !wizlet.ready,
+  ).length;
+  const note = gettingReady
+    ? `${gettingReady} ${gettingReady === 1 ? "wizlet is" : "wizlets are"} still getting ready…`
+    : "";
+  const status = startedAt === null ? waiting : headcount();
+  find("status").textContent = note ? `${status} · ${note}` : status;
 }
 
 // ---- messages from the party ----
@@ -213,8 +239,11 @@ const onMessage = {
     wizlets.clear();
     job = null;
     for (const wizlet of state.wizlets) addWizlet(wizlet, state.here.includes(wizlet.id));
-    find("status").textContent = "Waiting for a spell";
-    if (!state.job) return showProgress();
+    waiting = state.job ? "Waiting for wizlets" : "Waiting for a spell";
+    if (!state.job) {
+      showStatus();
+      return showProgress();
+    }
     setJob(state.job);
     for (const wizlet of state.wizlets) {
       wizlets.get(wizlet.id).pieces = wizlet.pieces;
@@ -223,28 +252,43 @@ const onMessage = {
     for (const [piece, id] of state.running) view.started(piece, wizlets.get(id).colour);
     for (const [piece, id, value] of state.done) pieceDone(piece, id, value);
     if (state.elapsed !== null) startedAt = performance.now() - state.elapsed * 1000;
-    find("status").textContent = startedAt === null ? "Waiting for wizlets" : headcount();
+    showStatus();
   },
   join({ wizlet }) {
     addWizlet(wizlet);
-    if (startedAt !== null) find("status").textContent = headcount();
+    showStatus();
   },
-  ready({ wizlet }) { mood(wizlet, "awake"); },
+  ready({ wizlet }) {
+    const entry = wizlets.get(wizlet);
+    if (entry) {
+      entry.ready = true;
+      entry.gettingReady.hidden = true;
+    }
+    mood(wizlet, "awake");
+    showStatus();
+  },
   leave({ wizlet, returned }) {
     mood(wizlet, "gone");
-    const { item } = wizlets.get(wizlet);
+    const entry = wizlets.get(wizlet);
+    entry.here = false;
+    entry.gettingReady.hidden = true;
+    const { item } = entry;
     item.classList.add("gone");
     setTimeout(() => item.remove(), 4000);
     if (view) returned.forEach((piece) => view.returned(piece));
-    if (startedAt !== null) find("status").textContent = headcount();
+    showStatus();
   },
   job({ job, needs }) {
     setJob(job);
-    find("status").textContent = needs === 1 ? "Starts when the first wizlet is ready" : `Starts when ${needs} wizlets are ready`;
+    waiting =
+      needs === 1
+        ? "Starts when the first wizlet is ready"
+        : `Starts when ${needs} wizlets are ready`;
+    showStatus();
   },
   go() {
     startedAt = performance.now();
-    find("status").textContent = headcount();
+    showStatus();
   },
   start({ piece, wizlet }) {
     view.started(piece, wizlets.get(wizlet).colour);
@@ -258,6 +302,7 @@ const onMessage = {
   },
   finish({ seconds }) {
     startedAt = null;
+    waiting = "Waiting for a spell";
     find("seconds").textContent = seconds.toFixed(1);
     const best = [...wizlets.values()].reduce((a, b) => (b.pieces > a.pieces ? b : a));
     find("status").textContent = `Done. ${best.name} cast the most.`;
@@ -265,6 +310,7 @@ const onMessage = {
   },
   failed({ error }) {
     startedAt = null;
+    waiting = "Waiting for a spell";
     find("status").textContent = `The spell fizzled: ${error.trim().split("\n").pop()}`;
   },
 };
@@ -277,6 +323,7 @@ function connect() {
   };
   socket.onclose = () => {
     startedAt = null;
+    waiting = "Waiting for a spell";
     find("status").textContent = "The party has ended";
     setTimeout(connect, 2000);
   };
