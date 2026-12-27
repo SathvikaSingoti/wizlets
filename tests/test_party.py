@@ -1,11 +1,13 @@
 """Whole parties, with pretend phones in separate processes."""
 
+import asyncio
 import math
 import time
 import urllib.error
 import urllib.request
 
 import pytest
+from aiohttp import ClientSession
 
 from wizlets import JobError, Party, demos, fake
 
@@ -69,6 +71,29 @@ def test_stopping_early(party):
 
 def test_nothing_to_do(party):
     assert party.run(root, []) == []
+
+
+def test_the_terminal_says_when_a_phone_is_ready(party, capsys):
+    party.quiet = False
+    party.invite()
+    party.run(root, [4])
+    [name] = party.last_report.pieces
+    assert capsys.readouterr().out.count(f"  {name} is ready\n") == 1
+
+
+def test_a_repeated_ready_is_only_printed_once(party, capsys):
+    async def say_ready_twice():
+        async with ClientSession() as session, session.ws_connect(f"{party.join_url}/ws") as ws:
+            name = (await ws.receive_json())["name"]
+            await ws.send_json({"type": "ready"})
+            await ws.send_json({"type": "ready"})
+            await ws.send_str("goodbye")  # not JSON, so the party hangs up after reading both
+            await ws.receive()
+        return name
+
+    party.quiet = False
+    name = asyncio.run(say_ready_twice())
+    assert capsys.readouterr().out.count(f"  {name} is ready\n") == 1
 
 
 @pytest.mark.parametrize("name", demos.names())

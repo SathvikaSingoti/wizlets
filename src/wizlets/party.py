@@ -424,6 +424,8 @@ class Party:
 
     def _on_message(self, wizlet: Wizlet, message: dict[str, Any]) -> None:
         if message["type"] == "ready":
+            if not wizlet.ready:
+                self._say(f"{wizlet.name} is ready")
             wizlet.ready = True
             self._tell_watchers(type="ready", wizlet=wizlet.id)
             self._hand_out_work()
