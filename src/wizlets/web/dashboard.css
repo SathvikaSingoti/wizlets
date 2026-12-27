@@ -59,6 +59,7 @@ section::before {
   background: var(--night); color: #fff; font-size: 14px; font-variant-numeric: tabular-nums;
 }
 #wizlets li > span { display: block; min-height: 2.2em; }
+#wizlets .getting-ready { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; opacity: 0.75; }
 #lonely { position: relative; font-size: 22px; font-weight: 600; padding-bottom: 34px; }
 #wizlets:not(:empty) + #lonely { display: none; }
 
