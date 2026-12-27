@@ -302,16 +302,16 @@ const onMessage = {
   },
   finish({ seconds }) {
     startedAt = null;
-    waiting = "Waiting for a spell";
     find("seconds").textContent = seconds.toFixed(1);
     const best = [...wizlets.values()].reduce((a, b) => (b.pieces > a.pieces ? b : a));
-    find("status").textContent = `Done. ${best.name} cast the most.`;
+    waiting = `Done. ${best.name} cast the most.`;
+    showStatus();
     for (const id of wizlets.keys()) if (!wizlets.get(id).item.classList.contains("gone")) mood(id, "happy");
   },
   failed({ error }) {
     startedAt = null;
-    waiting = "Waiting for a spell";
-    find("status").textContent = `The spell fizzled: ${error.trim().split("\n").pop()}`;
+    waiting = `The spell fizzled: ${error.trim().split("\n").pop()}`;
+    showStatus();
   },
 };
 
