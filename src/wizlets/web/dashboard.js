@@ -147,6 +147,13 @@ const VIEWS = { grid: GridView, hunt: HuntView, image: ImageView, heat: HeatView
 
 // ---- wizlets along the bottom ----
 
+function formatBadge(pieces, timedPieces, seconds) {
+  if (seconds <= 0) return String(pieces);
+  const rate = timedPieces / seconds;
+  const speed = rate < 0.1 ? "<0.1" : rate.toFixed(rate < 10 ? 1 : 0);
+  return `${pieces} · ${speed}/s`;
+}
+
 function addWizlet({ id, name, colour, ready, pieces }, here = true) {
   const item = document.createElement("li");
   const post = document.createElement("div");
@@ -167,6 +174,8 @@ function addWizlet({ id, name, colour, ready, pieces }, here = true) {
     name,
     colour,
     pieces,
+    timedPieces: 0,
+    firstStart: null,
     item,
     wizard,
     badge,
@@ -215,6 +224,8 @@ function setJob(next) {
   find("seconds").textContent = "0.0";
   for (const wizlet of wizlets.values()) {
     wizlet.pieces = 0;
+    wizlet.timedPieces = 0;
+    wizlet.firstStart = null;
     wizlet.badge.textContent = 0;
   }
   showProgress();
@@ -291,14 +302,23 @@ const onMessage = {
     showStatus();
   },
   start({ piece, wizlet }) {
-    view.started(piece, wizlets.get(wizlet).colour);
+    const worker = wizlets.get(wizlet);
+    worker.firstStart ??= performance.now();
+    view.started(piece, worker.colour);
     mood(wizlet, "busy");
   },
   done({ piece, wizlet, value }) {
     pieceDone(piece, wizlet, value);
     const worker = wizlets.get(wizlet);
     worker.pieces += 1;
-    worker.badge.textContent = worker.pieces;
+    // A dashboard opened mid job has counts but no timing for earlier pieces.
+    if (worker.firstStart === null) {
+      worker.badge.textContent = worker.pieces;
+      return;
+    }
+    worker.timedPieces += 1;
+    const seconds = (performance.now() - worker.firstStart) / 1000;
+    worker.badge.textContent = formatBadge(worker.pieces, worker.timedPieces, seconds);
   },
   finish({ seconds }) {
     startedAt = null;

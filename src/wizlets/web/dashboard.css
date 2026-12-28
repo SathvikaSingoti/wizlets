@@ -55,7 +55,7 @@ section::before {
 .post { position: relative; width: 84px; margin: 0 auto 4px; }
 .post .wizard { display: block; width: 100%; height: 105px; }
 .post b {
-  position: absolute; right: -10px; bottom: 6px; min-width: 28px; padding: 2px 7px; border-radius: 14px;
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; white-space: nowrap; min-width: 28px; padding: 2px 7px; border-radius: 14px;
   background: var(--night); color: #fff; font-size: 14px; font-variant-numeric: tabular-nums;
 }
 #wizlets li > span { display: block; min-height: 2.2em; }
