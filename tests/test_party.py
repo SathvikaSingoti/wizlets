@@ -115,3 +115,35 @@ def test_you_need_the_link_to_get_in(party):
     for path in ("/", "/j/wrong", "/d/wrong", "/static/..%2fparty.py", "/pyodide/..%2f..%2fx"):
         with pytest.raises(urllib.error.HTTPError, match="404"):
             urllib.request.urlopen(base + path)
+
+
+def test_print_invite_with_and_without_qr(party, capsys):
+    party.show_qr = True
+    party._print_invite()
+    with_qr = capsys.readouterr().out
+    assert f"Scan to join: {party.join_url}" in with_qr
+    assert f"Dashboard:    {party.dashboard_url}" in with_qr
+    assert any(ch in with_qr for ch in ("█", "▀", "▄"))
+
+    party.show_qr = False
+    party._print_invite()
+    without_qr = capsys.readouterr().out
+    assert f"Scan to join: {party.join_url}" in without_qr
+    assert f"Dashboard:    {party.dashboard_url}" in without_qr
+    assert not any(ch in without_qr for ch in ("█", "▀", "▄"))
+    assert "<svg" in party._everything_so_far()["qr"]
+
+
+def test_cli_demo_no_qr_option(capsys):
+    from wizlets import cli
+
+    assert (
+        cli.main(
+            ["demo", "fractal", "--port", "0", "--fake", "1", "--no-browser", "--no-qr", "--once"]
+        )
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert "Scan to join:" in out
+    assert "Dashboard:" in out
+    assert not any(ch in out for ch in ("█", "▀", "▄"))
