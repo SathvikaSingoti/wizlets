@@ -245,3 +245,50 @@ def test_you_need_the_link_to_get_in(party):
     for path in ("/", "/j/wrong", "/d/wrong", "/static/..%2fparty.py", "/pyodide/..%2f..%2fx"):
         with pytest.raises(urllib.error.HTTPError, match="404"):
             urllib.request.urlopen(base + path)
+
+
+def test_no_join_hint_shows_once_unless_quiet_or_joined(party, monkeypatch, capsys):
+    from concurrent.futures import CancelledError
+
+    from wizlets import party as party_module
+
+    monkeypatch.setattr(party_module, "NO_JOIN_HINT_AFTER", 0.05)
+
+    def wait_and_cancel(seconds):
+        future = asyncio.run_coroutine_threadsafe(
+            party._run(
+                1,
+                title="wait",
+                name="root",
+                source="def root(n): return n",
+                packages=[],
+                items=["0"],
+                view={"kind": "grid"},
+                stop_when=None,
+            ),
+            party._loop,
+        )
+        time.sleep(seconds)
+        future.cancel()
+        with pytest.raises(CancelledError):
+            future.result(timeout=2)
+        deadline = time.monotonic() + 1.0
+        while party._job is not None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert party._job is None
+
+    party.quiet = False
+    wait_and_cancel(0.35)
+    assert capsys.readouterr().out.count(party_module.NO_JOIN_HINT) == 1
+
+    party.quiet = True
+    wait_and_cancel(0.25)
+    assert capsys.readouterr().out == ""
+
+    async def wait_with_unready_wizlet():
+        async with ClientSession() as session, session.ws_connect(f"{party.join_url}/ws"):
+            await asyncio.to_thread(wait_and_cancel, 0.25)
+
+    party.quiet = False
+    asyncio.run(wait_with_unready_wizlet())
+    assert party_module.NO_JOIN_HINT not in capsys.readouterr().out
