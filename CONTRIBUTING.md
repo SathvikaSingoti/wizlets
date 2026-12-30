@@ -79,7 +79,7 @@ def demo(quick=False):
 
 It's found automatically and tested by `test_every_demo_runs`. Aim for pieces that take 0.05 to 0.5 seconds on a laptop, since phones are several times slower.
 
-`view` picks how the dashboard draws it: `grid` (the default), `hunt`, `image` or `heat`. The existing demos show how each one works.
+`view` picks how the dashboard draws it: `grid` (the default), `hunt`, `image`, `heat` or `words`. The existing demos show how each one works.
 
 ## Where things are
 

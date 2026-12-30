@@ -143,7 +143,69 @@ class HeatView {
   }
 }
 
-const VIEWS = { grid: GridView, hunt: HuntView, image: ImageView, heat: HeatView };
+// The ten most common words so far. Counting is quick, so pieces wait in line and
+// one is added per frame. Otherwise the bars would jump straight to the end.
+class WordsView {
+  constructor({ total }) {
+    this.total = total;
+    this.done = 0;
+    this.line = [];
+    this.counts = new Map();
+    canvas.width = 1100;
+    canvas.height = 720;
+    this.draw();
+  }
+  returned() {}
+  started() {}
+  finished(_piece, _colour, words) {
+    this.line.push(words);
+    if (this.line.length === 1) requestAnimationFrame(() => this.add());
+  }
+  add() {
+    if (view !== this) return; // another job has the canvas now
+    this.done += 1;
+    for (const [word, count] of Object.entries(this.line[0])) {
+      this.counts.set(word, (this.counts.get(word) ?? 0) + count);
+    }
+    this.draw();
+    this.line.shift();
+    if (this.line.length) requestAnimationFrame(() => this.add());
+  }
+  draw() {
+    const top = [...this.counts].sort((a, b) => b[1] - a[1]).slice(0, 10);
+    // The longest bar only fills the row when every piece is in, so you can see them grow.
+    const share = this.done / this.total / (top[0]?.[1] ?? 1);
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    pen.font = "600 30px Bricolage, sans-serif";
+    pen.textBaseline = "middle";
+    for (let row = 0; row < 10; row++) {
+      const y = 26 + row * 68;
+      this.bar(y, 1, EMPTY);
+      if (!top[row]) continue;
+      const [word, count] = top[row];
+      this.bar(y, count * share, row === 0 ? "#ffd166" : "#a9d8ff");
+      pen.fillStyle = "#fff";
+      pen.textAlign = "right";
+      pen.fillText(word, 200, y + 28);
+      pen.textAlign = "left";
+      pen.fillText(count.toLocaleString("en"), 950, y + 28);
+    }
+  }
+  bar(y, part, colour) {
+    pen.fillStyle = colour;
+    pen.beginPath();
+    pen.roundRect(224, y, 700 * part, 56, 10);
+    pen.fill();
+  }
+}
+
+const VIEWS = {
+  grid: GridView,
+  hunt: HuntView,
+  image: ImageView,
+  heat: HeatView,
+  words: WordsView,
+};
 
 // ---- wizlets along the bottom ----
 
