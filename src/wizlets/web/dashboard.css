@@ -70,7 +70,7 @@ section::before {
 
 .burst { position: absolute; inset: 0; pointer-events: none; }
 .burst i {
-  position: absolute; left: 50%; top: 46%; width: 8px; height: 8px; margin: -4px;
+  position: absolute; left: 50%; top: 46%; width: 10px; height: 10px; margin: -5px;
   border-radius: 50%; background: var(--candle); box-shadow: 0 0 6px var(--candle);
 }
 .burst i:nth-child(even) { background: #fff; }
@@ -89,9 +89,10 @@ section::before {
 @keyframes arrive { from { transform: translateY(40px) scale(.6); opacity: 0; } }
 @keyframes hop { 50% { transform: translateY(-10px) scale(1.06); } }
 @keyframes spark {
-  0% { transform: translate(0, 0) scale(.2); opacity: 1; }
-  65% { opacity: 1; }
-  100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+  0% { transform: translate(0, 0) scale(.4); opacity: 1; }
+  40% { transform: translate(calc(var(--dx) * .55), calc(var(--dy) * .55)) scale(1.2); opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(.3); opacity: 0; }
 }
 
 @media (max-width: 760px) {
