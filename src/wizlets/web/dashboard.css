@@ -68,12 +68,31 @@ section::before {
 .gone .hat { transform: translateY(74px); }
 .gone > span { opacity: .55; }
 
+.burst { position: absolute; inset: 0; pointer-events: none; }
+.burst i {
+  position: absolute; left: 50%; top: 46%; width: 8px; height: 8px; margin: -4px;
+  border-radius: 50%; background: var(--candle); box-shadow: 0 0 6px var(--candle);
+}
+.burst i:nth-child(even) { background: #fff; }
+
 @media (prefers-reduced-motion: no-preference) {
   #wizlets li { animation: arrive .4s cubic-bezier(.2, 1.4, .4, 1); }
   #reveal { animation: arrive .4s cubic-bezier(.2, 1.4, .4, 1); }
   .hat { transition: transform .45s cubic-bezier(.5, 0, .9, .6); }
+  .winner .wizard { animation: hop .5s cubic-bezier(.2, 1.5, .4, 1); }
+  .burst i { animation: spark .85s cubic-bezier(.15, .85, .3, 1) forwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winner .wizard { filter: drop-shadow(0 0 8px var(--candle)); }
+  .burst i { transform: translate(calc(var(--dx) * .75), calc(var(--dy) * .75)) scale(.85); opacity: .85; }
 }
 @keyframes arrive { from { transform: translateY(40px) scale(.6); opacity: 0; } }
+@keyframes hop { 50% { transform: translateY(-10px) scale(1.06); } }
+@keyframes spark {
+  0% { transform: translate(0, 0) scale(.2); opacity: 1; }
+  65% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+}
 
 @media (max-width: 760px) {
   body { height: auto; min-height: 100vh; padding: 20px 20px 0; grid-template: "main" auto "side" auto "snow" 178px / minmax(0, 1fr); gap: 20px; }
