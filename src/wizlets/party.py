@@ -9,6 +9,7 @@ import logging
 import re
 import secrets
 import socket
+import sys
 import threading
 import time
 import webbrowser
@@ -483,14 +484,32 @@ class Party:
             print(f"  {text}", flush=True)
 
     def _print_invite(self) -> None:
+        if not self._display_notebook_qr():
+            self._print_terminal_qr()
+        print(f"  Scan to join: {self.join_url}")
+        print(f"  Dashboard:    {self.dashboard_url}\n", flush=True)
+
+    def _display_notebook_qr(self) -> bool:
+        if self.quiet or "IPython" not in sys.modules:
+            return False
+        from IPython import get_ipython
+
+        if getattr(get_ipython(), "kernel", None) is None:
+            return False
+        from IPython.display import Image, display
+
+        image = io.BytesIO()
+        segno.make(self.join_url, error="m").save(image, kind="png", scale=6)
+        display(Image(data=image.getvalue()))
+        return True
+
+    def _print_terminal_qr(self) -> None:
         drawing = io.StringIO()
         segno.make(self.join_url, error="m").terminal(out=drawing, compact=True, border=2)
         try:
             print(drawing.getvalue())
         except UnicodeEncodeError:
             print("  (this terminal can't draw the QR code, scan it from the dashboard)")
-        print(f"  Scan to join: {self.join_url}")
-        print(f"  Dashboard:    {self.dashboard_url}\n", flush=True)
 
 
 def _score(job: Job) -> dict[str, int]:

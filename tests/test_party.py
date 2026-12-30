@@ -2,13 +2,16 @@
 
 import asyncio
 import math
+import sys
 import time
 import urllib.error
 import urllib.request
+from types import SimpleNamespace
 
 import pytest
 from aiohttp import ClientSession
 
+import wizlets
 from wizlets import JobError, Party, demos, fake
 
 
@@ -115,3 +118,32 @@ def test_you_need_the_link_to_get_in(party):
     for path in ("/", "/j/wrong", "/d/wrong", "/static/..%2fparty.py", "/pyodide/..%2f..%2fx"):
         with pytest.raises(urllib.error.HTTPError, match="404"):
             urllib.request.urlopen(base + path)
+
+
+def test_cast_shows_the_same_qr_on_each_notebook_run(monkeypatch, capsys):
+    images = []
+    display = SimpleNamespace(Image=lambda data: data, display=images.append)
+    shell = SimpleNamespace(kernel=object())
+    monkeypatch.setitem(sys.modules, "IPython", SimpleNamespace(get_ipython=lambda: shell))
+    monkeypatch.setitem(sys.modules, "IPython.display", display)
+    monkeypatch.setattr(wizlets, "_party", None)
+    party = Party(host="127.0.0.1", open_dashboard=False)
+    monkeypatch.setattr(wizlets, "Party", lambda: party)
+    monkeypatch.setattr(party, "_serve", lambda up, problem: up.set())
+    monkeypatch.setattr(party, "run", lambda function, items: list(map(function, items)))
+
+    for _ in range(2):
+        assert wizlets.cast(root)([4]) == [2]
+        assert images[-1].startswith(b"\x89PNG\r\n\x1a\n")
+    assert len(images) == 2
+    assert images[0] == images[1]
+    assert party.join_url in capsys.readouterr().out
+
+
+def test_terminal_invite_prints_the_qr_and_links(capsys):
+    party = Party(host="127.0.0.1")
+    party._print_invite()
+    output = capsys.readouterr().out
+    assert "█" in output
+    assert party.join_url in output
+    assert party.dashboard_url in output

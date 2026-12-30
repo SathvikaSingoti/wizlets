@@ -45,6 +45,24 @@ There are three demos to start with:
 | `lock` | race to break a lock by guessing its five-letter word |
 | `tune` | each brew a small neural network with different settings |
 
+## In a Jupyter notebook
+
+Install Wizlets in the notebook kernel, then run this cell:
+
+```python
+import wizlets
+
+
+@wizlets.cast
+def square(n):
+    return n * n
+
+
+square(range(5))
+```
+
+Scan the QR image below the cell with a phone on the same Wi-Fi. The cell waits for a phone and returns `[0, 1, 4, 9, 16]`. Run it again to reuse the same party and show the code again. Keep the notebook on your laptop so phones can reach it.
+
 ## What it's good at
 
 Work that is **slow** and **splits into independent pieces**: rendering, simulations, brute-force searches, trying many model settings. A computer lab full of ordinary PCs works as well as a room full of phones, since all they need is a browser.
