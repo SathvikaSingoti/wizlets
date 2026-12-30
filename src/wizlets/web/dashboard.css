@@ -77,6 +77,14 @@ section::before {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; white-space: nowrap; min-width: 28px; padding: 2px 7px; border-radius: 14px;
   background: var(--night); color: #fff; font-size: 14px; font-variant-numeric: tabular-nums;
 }
+.post .podium {
+  position: absolute; left: -10px; top: 4px; padding: 2px 7px; border-radius: 12px;
+  color: var(--night); font-size: 12px; font-weight: 800; line-height: 1.2;
+  box-shadow: 0 2px 6px rgba(20, 28, 68, .28);
+}
+[data-place="1"] .podium { background: #ffd166; }
+[data-place="2"] .podium { background: #d8e2f3; }
+[data-place="3"] .podium { background: #e09f67; }
 #wizlets li > span { display: block; min-height: 2.2em; }
 #wizlets .getting-ready { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; opacity: 0.75; }
 #lonely { position: relative; font-size: 22px; font-weight: 600; padding-bottom: 34px; }

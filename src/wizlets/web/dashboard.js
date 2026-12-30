@@ -242,12 +242,15 @@ function addWizlet({ id, name, colour, ready, pieces }, here = true) {
   const post = document.createElement("div");
   const label = document.createElement("span");
   const badge = document.createElement("b");
+  const podium = document.createElement("span");
   const wizard = makeWizard(ready ? "awake" : "asleep", hasBeard(name));
   post.className = "post";
   post.style.setProperty("--colour", colour);
   badge.textContent = pieces;
+  podium.className = "podium";
+  podium.hidden = true;
   label.textContent = name;
-  post.append(wizard, badge);
+  post.append(wizard, podium, badge);
   const gettingReady = document.createElement("small");
   gettingReady.className = "getting-ready";
   gettingReady.textContent = "getting their wand ready…";
@@ -263,11 +266,54 @@ function addWizlet({ id, name, colour, ready, pieces }, here = true) {
     post,
     wizard,
     badge,
+    podium,
     ready,
     here,
     gettingReady,
   });
   if (here) find("wizlets").append(item);
+}
+
+const PODIUM_LABELS = ["1st", "2nd", "3rd"];
+
+function podiumPlaces(entries) {
+  const ranked = entries
+    .filter((entry) => entry.here && entry.pieces > 0)
+    .sort((a, b) => b.pieces - a.pieces);
+  const places = new Map();
+  let place = 1;
+  for (let i = 0; i < ranked.length; i++) {
+    if (i > 0 && ranked[i].pieces < ranked[i - 1].pieces) place = i + 1;
+    if (place > 3) break;
+    places.set(ranked[i].id, place);
+  }
+  return places;
+}
+
+function clearPodium() {
+  for (const wizlet of wizlets.values()) {
+    wizlet.podium.hidden = true;
+    wizlet.podium.textContent = "";
+    delete wizlet.item.dataset.place;
+  }
+}
+
+function applyPodium() {
+  clearPodium();
+  const places = podiumPlaces(
+    [...wizlets.entries()].map(([id, wizlet]) => ({
+      id,
+      here: wizlet.here && !wizlet.item.classList.contains("gone"),
+      pieces: wizlet.pieces,
+    })),
+  );
+  for (const [id, place] of places) {
+    const wizlet = wizlets.get(id);
+    if (!wizlet) continue;
+    wizlet.item.dataset.place = String(place);
+    wizlet.podium.textContent = PODIUM_LABELS[place - 1];
+    wizlet.podium.hidden = false;
+  }
 }
 
 function mood(id, next) {
@@ -333,6 +379,7 @@ function setJob(next) {
     wizlet.item.classList.remove("winner");
     wizlet.post.querySelector(".burst")?.remove();
   }
+  clearPodium();
   showProgress();
 }
 
@@ -450,6 +497,7 @@ const onMessage = {
     const finder = winner !== null ? wizlets.get(winner) : null;
     waiting = finder ? `Done. ${finder.name} found it!` : `Done. ${best.name} cast the most.`;
     showStatus();
+    applyPodium();
     for (const id of wizlets.keys()) if (!wizlets.get(id).item.classList.contains("gone")) mood(id, "happy");
     if (finder && !finder.item.classList.contains("gone")) celebrate(finder);
   },
