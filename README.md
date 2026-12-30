@@ -61,7 +61,7 @@ def square(n):
 square(range(5))
 ```
 
-Scan the QR image below the cell with a phone on the same Wi-Fi. The cell waits for a phone and returns `[0, 1, 4, 9, 16]`. Run it again to reuse the same party and show the code again. Keep the notebook on your laptop so phones can reach it.
+The QR image appears once per cell run, even in a loop. Scan it with a phone on the same Wi-Fi. The cell waits for a phone and returns `[0, 1, 4, 9, 16]`. Run it again to reuse the same party and show the code again. Keep the notebook on your laptop so phones can reach it.
 
 ## What it's good at
 

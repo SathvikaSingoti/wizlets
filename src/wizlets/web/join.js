@@ -9,6 +9,28 @@ let awake = false; // Python has finished loading
 let pieces = 0;
 let retryIn = 1000;
 
+// The party gives each wizard a token, and sending it back gets you the same wizard.
+// localStorage keeps it when the page is closed. Tabs share that one, so each tab also
+// keeps its own in sessionStorage. Both can be blocked, and then we only have this copy.
+const REPLACED = 4001; // close code: another page took over this wizard
+let token = recall("sessionStorage");
+
+function recall(storage) {
+  try {
+    return window[storage].getItem("wizlet-token");
+  } catch {
+    return null;
+  }
+}
+
+function remember(storage) {
+  try {
+    window[storage].setItem("wizlet-token", token);
+  } catch {
+    // Blocked or full. We still have the copy above until the page reloads.
+  }
+}
+
 function show(mood, status, note = "") {
   wizard.dataset.mood = mood;
   find("status").textContent = status;
@@ -52,7 +74,10 @@ function startWorker() {
 }
 
 const onMessage = {
-  welcome({ name, colour }) {
+  welcome({ name, colour, token: mine }) {
+    token = mine;
+    remember("sessionStorage");
+    remember("localStorage");
     find("name").textContent = name;
     document.documentElement.style.setProperty("--colour", colour);
     wizard.classList.toggle("bearded", hasBeard(name));
@@ -81,13 +106,15 @@ const onMessage = {
 
 function connect() {
   const scheme = location.protocol === "https:" ? "wss" : "ws";
-  socket = new WebSocket(`${scheme}://${location.host}${location.pathname}/ws`);
+  const who = new URLSearchParams(token ? { token, mine: 1 } : { token: recall("localStorage") ?? "" });
+  socket = new WebSocket(`${scheme}://${location.host}${location.pathname}/ws?${who}`);
   socket.onopen = () => (retryIn = 1000);
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     onMessage[message.type](message);
   };
-  socket.onclose = () => {
+  socket.onclose = ({ code }) => {
+    if (code === REPLACED) token = null; // join as someone new, or we'd keep taking it from each other
     show("gone", "Lost the others", "Trying to get back in. Check that you're on the same Wi-Fi.");
     setTimeout(connect, retryIn);
     retryIn = Math.min(retryIn * 2, 10000);

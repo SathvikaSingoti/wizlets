@@ -2,7 +2,7 @@
 
 ## 0.1: it works (now)
 
-Decorate a Python function, show a QR code, and phones share the work. Phones can join and leave mid-job. There are three demos to start with and pretend phones for testing.
+Decorate a Python function, show a QR code, and phones share the work. Phones can join and leave mid-job, and come back as the same wizard. There are three demos to start with and pretend phones for testing.
 
 ## 0.2: one laptop, a whole classroom (March 2027)
 
@@ -13,7 +13,6 @@ The goal: open a laptop in front of 30 people, start Wizlets once, and never tou
 - Write your own function on the big screen and watch the room run it
 - Stop a job without sending everyone home
 - Fit 30 wizards on the hill
-- Keep the same wizard after a phone reloads ([#11](https://github.com/SathvikaSingoti/wizlets/issues/11))
 
 It's done when it runs in a real room with 20 or more phones for 30 minutes without a restart.
 

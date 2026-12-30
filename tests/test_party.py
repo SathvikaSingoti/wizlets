@@ -3,13 +3,15 @@
 import asyncio
 import math
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
-from aiohttp import ClientSession
+from aiohttp import ClientSession, WSMsgType
 
 import wizlets
 from wizlets import JobError, Party, demos, fake
@@ -99,6 +101,134 @@ def test_a_repeated_ready_is_only_printed_once(party, capsys):
     assert capsys.readouterr().out.count(f"  {name} is ready\n") == 1
 
 
+@asynccontextmanager
+async def phone(party, **who):
+    """A join page, up to the point where the party has said welcome."""
+    async with (
+        ClientSession() as session,
+        session.ws_connect(f"{party.join_url}/ws", params=who) as ws,
+    ):
+        yield ws, await ws.receive_json()
+
+
+async def until_empty(party):
+    async with asyncio.timeout(5):
+        while party._wizlets:
+            await asyncio.sleep(0.01)
+
+
+def test_a_phone_that_comes_back_is_the_same_wizard(party):
+    async def leave_and_return():
+        async with phone(party) as (_, before):
+            pass
+        await until_empty(party)
+        async with phone(party, token=before["token"]) as (_, after):
+            assert after == before
+
+    asyncio.run(leave_and_return())
+
+
+def test_a_changed_name_is_remembered(party):
+    async def rename_and_return():
+        async with phone(party) as (_, before):
+            [wizlet] = party._wizlets.values()
+            wizlet.name = "Grandma"
+        await until_empty(party)
+        async with phone(party, token=before["token"]) as (_, after):
+            assert after == before | {"name": "Grandma"}
+
+    asyncio.run(rename_and_return())
+
+
+def test_a_reload_takes_over_from_its_old_connection(party):
+    async def reload():
+        async with phone(party) as (old, before):
+            async with phone(party, token=before["token"], mine=1) as (_, after):
+                assert after == before
+                goodbye = await old.receive(timeout=5)
+                assert (goodbye.type, goodbye.data) == (WSMsgType.CLOSE, 4001)
+                await old.close()
+                await asyncio.sleep(0.1)  # the old connection's goodbye mustn't remove the new one
+                assert [wizlet.name for wizlet in party._wizlets.values()] == [before["name"]]
+
+    asyncio.run(reload())
+
+
+def test_a_second_tab_is_a_new_wizard(party):
+    async def two_tabs():
+        async with phone(party) as (_, first):
+            async with phone(party, token=first["token"]) as (_, second):
+                assert second["name"] != first["name"]
+                assert second["token"] != first["token"]
+                assert len(party._wizlets) == 2
+
+    asyncio.run(two_tabs())
+
+
+def test_an_unknown_token_is_a_new_wizard(party):
+    async def join():
+        async with phone(party, token="from-another-party", mine=1) as (_, welcome):
+            assert welcome["name"]
+            assert welcome["token"] != "from-another-party"
+
+    asyncio.run(join())
+
+
+def test_nobody_gets_the_name_of_a_wizard_who_may_come_back(party, monkeypatch):
+    monkeypatch.setattr("wizlets.names.FIRST", ["Isolde", "Osric"])
+    monkeypatch.setattr("wizlets.names.LAST", ["Owlbeard"])
+
+    async def join_three_times():
+        names = []
+        for _ in range(3):
+            async with phone(party) as (_, welcome):
+                names.append(welcome["name"])
+            await until_empty(party)
+        return names
+
+    names = asyncio.run(join_three_times())
+    assert sorted(names) == ["Isolde Owlbeard", "Osric Owlbeard", "Wizlet 3"]
+
+
+@pytest.mark.parametrize("old_is_open", [False, True])
+def test_a_reload_mid_piece_hands_the_piece_back(party, old_is_open):
+    async def next_piece(ws):
+        while (message := await ws.receive_json(timeout=5))["type"] != "piece":
+            pass
+        return message
+
+    async def answer(ws, message):
+        await ws.send_json(
+            {"type": "result", "job": message["job"], "piece": message["piece"], "value": "2.0"}
+        )
+
+    async def reload_mid_piece():
+        async with phone(party) as (old, before):
+            await old.send_json({"type": "ready"})
+            await answer(old, await next_piece(old))
+            held = await next_piece(old)
+            if not old_is_open:
+                await old.close()
+                await until_empty(party)
+            async with phone(party, token=before["token"], mine=1) as (new, after):
+                assert after == before
+                await new.send_json({"type": "ready"})
+                again = await next_piece(new)
+                assert again["piece"] == held["piece"]
+                await answer(new, again)
+                while (await new.receive_json(timeout=5))["type"] != "finish":
+                    pass
+        return before["name"]
+
+    results = []
+    job = threading.Thread(target=lambda: results.extend(party.run(root, [4, 4])), daemon=True)
+    job.start()
+    name = asyncio.run(reload_mid_piece())
+    job.join(timeout=5)
+    assert results == [2, 2]
+    assert party.last_report.pieces == {name: 2}
+
+
 @pytest.mark.parametrize("name", demos.names())
 def test_every_demo_runs(party, name):
     party.invite()
@@ -123,7 +253,7 @@ def test_you_need_the_link_to_get_in(party):
 def test_cast_shows_the_same_qr_on_each_notebook_run(monkeypatch, capsys):
     images = []
     display = SimpleNamespace(Image=lambda data: data, display=images.append)
-    shell = SimpleNamespace(kernel=object())
+    shell = SimpleNamespace(kernel=object(), execution_count=1)
     monkeypatch.setitem(sys.modules, "IPython", SimpleNamespace(get_ipython=lambda: shell))
     monkeypatch.setitem(sys.modules, "IPython.display", display)
     monkeypatch.setattr(wizlets, "_party", None)
@@ -132,8 +262,12 @@ def test_cast_shows_the_same_qr_on_each_notebook_run(monkeypatch, capsys):
     monkeypatch.setattr(party, "_serve", lambda up, problem: up.set())
     monkeypatch.setattr(party, "run", lambda function, items: list(map(function, items)))
 
-    for _ in range(2):
-        assert wizlets.cast(root)([4]) == [2]
+    cast_root = wizlets.cast(root)
+    for execution in (1, 2):
+        shell.execution_count = execution
+        for _ in range(3):
+            assert cast_root([4]) == [2]
+        assert len(images) == execution
         assert images[-1].startswith(b"\x89PNG\r\n\x1a\n")
     assert len(images) == 2
     assert images[0] == images[1]

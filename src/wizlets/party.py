@@ -31,6 +31,7 @@ from .scheduler import Scheduler
 PYODIDE_VERSION = "314.0.8"
 PYODIDE_URL = f"https://cdn.jsdelivr.net/pyodide/v{PYODIDE_VERSION}/full/"
 MAX_MESSAGE_BYTES = 16 * 1024 * 1024
+REPLACED = 4001  # close code: this wizard came back on a newer connection
 WEB = resources.files("wizlets") / "web"
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -67,8 +68,9 @@ class Peer:
         self.outbox.put_nowait(json.dumps(message, separators=(",", ":")))
 
     async def pump(self) -> None:
+        ws, outbox = self.ws, self.outbox  # a wizlet gets new ones when it comes back
         while True:
-            await self.ws.send_str(await self.outbox.get())
+            await ws.send_str(await outbox.get())
 
 
 @dataclass(eq=False)
@@ -135,11 +137,14 @@ class Party:
         self.public_url = public_url.rstrip("/") if public_url else None
         self.open_dashboard = open_dashboard
         self.quiet = quiet
+        self._qr_execution: int | None = None
         self.last_report: Report | None = None
 
         self._join_key = secrets.token_urlsafe(6)
         self._host_key = secrets.token_urlsafe(16)
         self._wizlets: dict[str, Wizlet] = {}
+        self._known: dict[str, Wizlet] = {}  # token -> wizlet, including the ones who left
+        self._closing: set[asyncio.Task[bool]] = set()
         self._watchers: set[Peer] = set()
         self._job: Job | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -240,9 +245,10 @@ class Party:
         finished = asyncio.get_running_loop().create_future()
         job = self._job = Job(scheduler=Scheduler(total), finished=finished, **details)
         self._tell_watchers(type="job", job=job.public(), needs=min_wizlets)
-        for wizlet in self._wizlets.values():
+        for wizlet in self._known.values():
             wizlet.busy = False
             wizlet.pieces = 0
+        for wizlet in self._wizlets.values():
             self._send_job(wizlet)
         try:
             while sum(wizlet.ready for wizlet in self._wizlets.values()) < min_wizlets:
@@ -393,21 +399,12 @@ class Party:
     async def _wizlet_socket(self, request: web.Request) -> web.WebSocketResponse:
         ws = web.WebSocketResponse(heartbeat=8, max_msg_size=MAX_MESSAGE_BYTES)
         await ws.prepare(request)
-        here = self._wizlets.values()
-        wizlet = Wizlet(
-            ws,
-            id=secrets.token_hex(4),
-            name=pick_name({other.name for other in here}),
-            colour=pick_colour([other.colour for other in here]),
-        )
-        self._wizlets[wizlet.id] = wizlet
-        wizlet.send(type="welcome", name=wizlet.name, colour=wizlet.colour)
-        self._send_job(wizlet)
-        self._tell_watchers(type="join", wizlet=wizlet.public())
-        self._say(f"+ {wizlet.name} joined ({len(here)} here)")
+        wizlet = self._join(ws, request.query.get("token", ""), "mine" in request.query)
         pump = asyncio.create_task(wizlet.pump())
         try:
             async for packet in ws:
+                if wizlet.ws is not ws:
+                    break  # replaced by a newer connection
                 if packet.type is not WSMsgType.TEXT:
                     continue
                 try:
@@ -416,12 +413,53 @@ class Party:
                     break  # not speaking our language, so show them the door
         finally:
             pump.cancel()
-            del self._wizlets[wizlet.id]
-            returned = self._job.scheduler.leave(wizlet.id) if self._job else []
-            self._tell_watchers(type="leave", wizlet=wizlet.id, returned=returned)
-            self._say(f"- {wizlet.name} left ({len(here)} here)")
-            self._hand_out_work()
+            if wizlet.ws is ws:
+                self._leave(wizlet)
         return ws
+
+    def _join(self, ws: web.WebSocketResponse, token: str, mine: bool) -> Wizlet:
+        """Give a known token its wizard back, or make a new one.
+
+        Tabs in one browser share a token, so if its wizard is still connected, only
+        the tab it belongs to (mine) can take it over. Any other tab gets a new wizard.
+        """
+        wizlet = self._known.get(token)
+        if wizlet and wizlet.id in self._wizlets:
+            if mine:
+                # The phone is back before we noticed that its old connection died.
+                closing = asyncio.create_task(wizlet.ws.close(code=REPLACED))
+                self._closing.add(closing)
+                closing.add_done_callback(self._closing.discard)
+                self._leave(wizlet)
+            else:
+                wizlet = None
+        returning = wizlet is not None
+        if wizlet:
+            wizlet.ws, wizlet.outbox = ws, asyncio.Queue()
+            wizlet.ready = wizlet.busy = False
+        else:
+            token = secrets.token_urlsafe(16)
+            wizlet = self._known[token] = Wizlet(
+                ws,
+                id=secrets.token_hex(4),
+                # Skip the names of wizlets who left too, because they may come back.
+                name=pick_name({other.name for other in self._known.values()}),
+                colour=pick_colour([other.colour for other in self._wizlets.values()]),
+            )
+        self._wizlets[wizlet.id] = wizlet
+        wizlet.send(type="welcome", name=wizlet.name, colour=wizlet.colour, token=token)
+        self._send_job(wizlet)
+        self._tell_watchers(type="join", wizlet=wizlet.public())
+        what = "is back" if returning else "joined"
+        self._say(f"+ {wizlet.name} {what} ({len(self._wizlets)} here)")
+        return wizlet
+
+    def _leave(self, wizlet: Wizlet) -> None:
+        del self._wizlets[wizlet.id]
+        returned = self._job.scheduler.leave(wizlet.id) if self._job else []
+        self._tell_watchers(type="leave", wizlet=wizlet.id, returned=returned)
+        self._say(f"- {wizlet.name} left ({len(self._wizlets)} here)")
+        self._hand_out_work()
 
     def _on_message(self, wizlet: Wizlet, message: dict[str, Any]) -> None:
         if message["type"] == "ready":
@@ -494,13 +532,19 @@ class Party:
             return False
         from IPython import get_ipython
 
-        if getattr(get_ipython(), "kernel", None) is None:
+        shell = get_ipython()
+        if getattr(shell, "kernel", None) is None:
             return False
+        execution = getattr(shell, "execution_count", None)
+        if execution is not None and execution == self._qr_execution:
+            return True
+
         from IPython.display import Image, display
 
         image = io.BytesIO()
         segno.make(self.join_url, error="m").save(image, kind="png", scale=6)
         display(Image(data=image.getvalue()))
+        self._qr_execution = execution
         return True
 
     def _print_terminal_qr(self) -> None:
