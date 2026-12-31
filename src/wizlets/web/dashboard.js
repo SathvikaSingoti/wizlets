@@ -11,6 +11,25 @@ let done = 0;
 let startedAt = null;
 let waiting = "Waiting for a spell";
 
+const copyLink = find("copy-link");
+let copyTimer;
+
+copyLink.addEventListener("click", async () => {
+  const url = find("url");
+  try {
+    await navigator.clipboard.writeText(url.textContent);
+    copyLink.textContent = "Copied";
+  } catch {
+    // Leave the full link selected for manual copying if the browser blocks clipboard access.
+    window.getSelection().selectAllChildren(url);
+    copyLink.textContent = "Copy manually";
+  }
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => {
+    copyLink.textContent = "Copy link";
+  }, 1600);
+});
+
 // ---- views: how a job is drawn. Each one has started(), finished() and returned(). ----
 
 // Cells laid out in a grid, coloured by whoever did them. Works for any job.
@@ -249,6 +268,7 @@ savePicture.addEventListener("click", downloadPicture);
 const onMessage = {
   hello(state) {
     find("url").textContent = state.url;
+    copyLink.disabled = !state.url;
     find("qr").innerHTML = state.qr;
     find("wizlets").replaceChildren();
     wizlets.clear();
