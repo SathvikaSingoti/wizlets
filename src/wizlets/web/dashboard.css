@@ -21,6 +21,20 @@ h1 { font-size: clamp(36px, 4.4vw, 64px); font-weight: 650; line-height: 1; whit
   background: var(--night); border: 9px solid #cfe2ff; border-radius: 30px;
 }
 #view { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; }
+#save-picture {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--candle);
+  color: var(--night);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
 /* A picture fills the whole mirror. If the shapes don't match, a little of the edges is cut off. */
 #view.picture { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
 #reveal {
