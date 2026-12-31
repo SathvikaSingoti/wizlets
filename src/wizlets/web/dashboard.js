@@ -232,6 +232,18 @@ function pieceDone(piece, id, value) {
   view.finished(piece, wizlet.colour, value ? JSON.parse(value) : null);
   showProgress();
 }
+function downloadPicture() {
+  const safeTitle = (job?.title || "picture")
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, "_")
+    .replace(/[. ]+$/g, "");
+
+  const link = document.createElement("a");
+  link.download = `${safeTitle || "picture"}.png`;
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+}
+
+savePicture.addEventListener("click", downloadPicture);
 
 const onMessage = {
   hello(state) {
