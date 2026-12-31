@@ -24,6 +24,7 @@ def main(arguments: list[str] | None = None) -> int:
     show.add_argument("--host", default="0.0.0.0", help="127.0.0.1 keeps it on this laptop")
     show.add_argument("--public-url", help="your tunnel's address, if you use one")
     show.add_argument("--no-browser", action="store_true", help="don't open the dashboard")
+    show.add_argument("--no-qr", action="store_true", help="hide the terminal QR code")
     show.add_argument("--once", action="store_true", help="exit when the job is done")
     show.set_defaults(action=run_demo)
 
@@ -51,6 +52,7 @@ def run_demo(options: argparse.Namespace) -> int:
         port=options.port,
         public_url=options.public_url,
         open_dashboard=not options.no_browser,
+        show_terminal_qr=not options.no_qr,
     )
     try:
         party.start()
