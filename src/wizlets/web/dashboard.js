@@ -493,9 +493,18 @@ const onMessage = {
     startedAt = null;
     savePicture.hidden = false;
     find("seconds").textContent = seconds.toFixed(1);
-    const best = [...wizlets.values()].reduce((a, b) => (b.pieces > a.pieces ? b : a));
+    const active = [...wizlets.values()].filter(
+      (wizlet) => wizlet.here && !wizlet.item.classList.contains("gone") && wizlet.pieces > 0,
+    );
+    const best = active.length
+      ? active.reduce((a, b) => (b.pieces > a.pieces ? b : a))
+      : null;
     const finder = winner !== null ? wizlets.get(winner) : null;
-    waiting = finder ? `Done. ${finder.name} found it!` : `Done. ${best.name} cast the most.`;
+    waiting = finder
+      ? `Done. ${finder.name} found it!`
+      : best
+        ? `Done. ${best.name} cast the most.`
+        : "Done.";
     showStatus();
     applyPodium();
     for (const id of wizlets.keys()) if (!wizlets.get(id).item.classList.contains("gone")) mood(id, "happy");
