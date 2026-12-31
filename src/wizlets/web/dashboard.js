@@ -252,6 +252,7 @@ const onMessage = {
     find("wizlets").replaceChildren();
     wizlets.clear();
     job = null;
+    savePicture.hidden = true;
     for (const wizlet of state.wizlets) addWizlet(wizlet, state.here.includes(wizlet.id));
     waiting = state.job ? "Waiting for wizlets" : "Waiting for a spell";
     if (!state.job) {
