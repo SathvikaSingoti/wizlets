@@ -232,6 +232,7 @@ function pieceDone(piece, id, value) {
   view.finished(piece, wizlet.colour, value ? JSON.parse(value) : null);
   showProgress();
 }
+
 function downloadPicture() {
   const safeTitle = (job?.title || "picture")
     .replace(/[<>:"/\\|?*\x00-\x1F]/g, "_")
