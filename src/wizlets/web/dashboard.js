@@ -1,6 +1,7 @@
 const find = (id) => document.getElementById(id);
 const canvas = find("view");
 const pen = canvas.getContext("2d");
+const savePicture = find("save-picture");
 const EMPTY = "#222d66";
 
 const wizlets = new Map(); // id -> { name, colour, pieces, item, wizard, badge }
@@ -206,6 +207,7 @@ function showStatus() {
 
 function setJob(next) {
   job = next;
+  savePicture.hidden = true;
   done = 0;
   startedAt = null;
   view = new VIEWS[job.view.kind](job);
@@ -302,6 +304,7 @@ const onMessage = {
   },
   finish({ seconds }) {
     startedAt = null;
+    savePicture.hidden = false;
     find("seconds").textContent = seconds.toFixed(1);
     const best = [...wizlets.values()].reduce((a, b) => (b.pieces > a.pieces ? b : a));
     waiting = `Done. ${best.name} cast the most.`;
