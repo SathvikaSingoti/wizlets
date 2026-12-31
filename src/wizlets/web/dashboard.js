@@ -11,6 +11,70 @@ let done = 0;
 let startedAt = null;
 let waiting = "Waiting for a spell";
 
+// ---- sounds: soft bell-like bleeps from WebAudio, no audio files. ----
+// Off by default; the button remembers the presenter's choice.
+const soundButton = find("sound");
+let audio = null;
+let soundOn = localStorage.getItem("wizlets-sound") === "on";
+let lastTick = 0;
+
+function showSound() {
+  soundButton.textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off";
+  soundButton.setAttribute("aria-pressed", String(soundOn));
+}
+
+function wakeAudio() {
+  if (!soundOn) return;
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  audio.resume();
+}
+
+// One bell note: a sine with a quieter, faster-fading overtone.
+function bell(freq, at, length = 0.5, volume = 0.07) {
+  for (const [multiple, level] of [[1, 1], [2.76, 0.25]]) {
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.frequency.value = freq * multiple;
+    gain.gain.setValueAtTime(volume * level, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(at);
+    osc.stop(at + length);
+  }
+}
+
+const sounds = {
+  join() { // a little chime as a phone arrives
+    if (!audio || !soundOn) return;
+    bell(880, audio.currentTime);
+    bell(1318, audio.currentTime + 0.09);
+  },
+  piece(doneCount, total) { // a tick per piece, capped so a flood stays gentle
+    if (!audio || !soundOn) return;
+    const now = performance.now();
+    if (now - lastTick < 120) return;
+    lastTick = now;
+    const share = total ? doneCount / total : 0;
+    bell(660 + 660 * share, audio.currentTime, 0.25, 0.035);
+  },
+  finish() { // a small fanfare
+    if (!audio || !soundOn) return;
+    [784, 988, 1175, 1568].forEach((freq, i) =>
+      bell(freq, audio.currentTime + i * 0.12, 0.7, 0.08));
+  },
+};
+
+soundButton.addEventListener("click", () => {
+  soundOn = !soundOn;
+  localStorage.setItem("wizlets-sound", soundOn ? "on" : "off");
+  showSound();
+  wakeAudio();
+  sounds.join(); // confirm it works, straight away
+});
+// Browsers only start audio after a gesture, even when sound was left on.
+document.addEventListener("pointerdown", wakeAudio, { once: true });
+showSound();
+
 // ---- views: how a job is drawn. Each one has started(), finished() and returned(). ----
 
 // Cells laid out in a grid, coloured by whoever did them. Works for any job.
@@ -272,6 +336,7 @@ const onMessage = {
   },
   join({ wizlet }) {
     addWizlet(wizlet);
+    sounds.join();
     showStatus();
   },
   ready({ wizlet }) {
@@ -312,6 +377,7 @@ const onMessage = {
   },
   done({ piece, wizlet, value }) {
     pieceDone(piece, wizlet, value);
+    sounds.piece(done, job && job.total);
     const worker = wizlets.get(wizlet);
     worker.pieces += 1;
     worker.badge.textContent = worker.pieces;
@@ -323,6 +389,7 @@ const onMessage = {
     const best = [...wizlets.values()].reduce((a, b) => (b.pieces > a.pieces ? b : a));
     waiting = `Done. ${best.name} cast the most.`;
     showStatus();
+    sounds.finish();
     for (const id of wizlets.keys()) if (!wizlets.get(id).item.classList.contains("gone")) mood(id, "happy");
   },
   failed({ error }) {

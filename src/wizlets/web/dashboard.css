@@ -72,6 +72,15 @@ section::before {
 }
 #wizlets li > span { display: block; min-height: 2.2em; }
 #wizlets .getting-ready { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; opacity: 0.75; }
+
+#sound {
+  margin-top: 16px; padding: 8px 14px; align-self: flex-start;
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  color: var(--cream); background: transparent;
+  border: 2px solid var(--cream); border-radius: 999px; opacity: .75;
+}
+#sound:hover, #sound:focus-visible { opacity: 1; }
+#sound[aria-pressed="true"] { background: var(--candle); color: var(--night); opacity: 1; }
 #lonely { position: relative; font-size: 22px; font-weight: 600; padding-bottom: 34px; }
 #wizlets:not(:empty) + #lonely { display: none; }
 
