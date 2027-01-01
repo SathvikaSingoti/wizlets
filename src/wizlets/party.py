@@ -9,6 +9,7 @@ import logging
 import re
 import secrets
 import socket
+import sys
 import threading
 import time
 import webbrowser
@@ -141,6 +142,7 @@ class Party:
         self.public_url = public_url.rstrip("/") if public_url else None
         self.open_dashboard = open_dashboard
         self.quiet = quiet
+        self._qr_execution: int | None = None
         self.last_report: Report | None = None
 
         self._join_key = secrets.token_urlsafe(6)
@@ -535,14 +537,38 @@ class Party:
             print(f"  {text}", flush=True)
 
     def _print_invite(self) -> None:
+        if not self._display_notebook_qr():
+            self._print_terminal_qr()
+        print(f"  Scan to join: {self.join_url}")
+        print(f"  Dashboard:    {self.dashboard_url}\n", flush=True)
+
+    def _display_notebook_qr(self) -> bool:
+        if self.quiet or "IPython" not in sys.modules:
+            return False
+        from IPython import get_ipython
+
+        shell = get_ipython()
+        if getattr(shell, "kernel", None) is None:
+            return False
+        execution = getattr(shell, "execution_count", None)
+        if execution is not None and execution == self._qr_execution:
+            return True
+
+        from IPython.display import Image, display
+
+        image = io.BytesIO()
+        segno.make(self.join_url, error="m").save(image, kind="png", scale=6)
+        display(Image(data=image.getvalue()))
+        self._qr_execution = execution
+        return True
+
+    def _print_terminal_qr(self) -> None:
         drawing = io.StringIO()
         segno.make(self.join_url, error="m").terminal(out=drawing, compact=True, border=2)
         try:
             print(drawing.getvalue())
         except UnicodeEncodeError:
             print("  (this terminal can't draw the QR code, scan it from the dashboard)")
-        print(f"  Scan to join: {self.join_url}")
-        print(f"  Dashboard:    {self.dashboard_url}\n", flush=True)
 
 
 def _score(job: Job) -> dict[str, int]:

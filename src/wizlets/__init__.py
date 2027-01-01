@@ -33,6 +33,9 @@ def host(**options: Any) -> Party:
         _party = Party(**options).start()
     elif options:
         raise RuntimeError("The party already started. Call wizlets.host(...) before any job.")
+    else:
+        # Rerunning a cell clears its output, but the same party is still listening.
+        _party._display_notebook_qr()
     return _party
 
 
