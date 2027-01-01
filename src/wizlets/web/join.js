@@ -1,5 +1,8 @@
 const find = (id) => document.getElementById(id);
 const wizard = makeWizard("asleep", false);
+wizard.removeAttribute("aria-hidden");
+wizard.setAttribute("role", "img");
+wizard.setAttribute("aria-label", "A little wizard wearing a pointed hat with a star");
 find("stage").append(wizard);
 letItSnow(24);
 
@@ -7,6 +10,7 @@ let socket;
 let worker;
 let awake = false; // Python has finished loading
 let pieces = 0;
+let lastAnnouncementTime = 0;
 let retryIn = 1000;
 
 // The party gives each wizard a token, and sending it back gets you the same wizard.
@@ -33,8 +37,14 @@ function remember(storage) {
 
 function show(mood, status, note = "") {
   wizard.dataset.mood = mood;
-  find("status").textContent = status;
-  find("note").textContent = note;
+
+  if (find("status").textContent !== status) {
+    find("status").textContent = status;
+  }
+
+  if (find("note").textContent !== note) {
+    find("note").textContent = note;
+  }
 }
 
 // When the wizard is clicked (awake/happy) we add the animation.the animation class is removed  when it ends.
@@ -72,9 +82,14 @@ function startWorker() {
       send(data);
       if (data.type === "result") {
         pieces += 1;
+        const currentTime = Date.now();
+        if(currentTime - lastAnnouncementTime >= 5000){
+          lastAnnouncementTime = currentTime;
+          find("progress").textContent = pieces === 1 ? `${pieces} piece cast` : `${pieces} pieces cast`;
+        }
         find("count").textContent = pieces;
         find("count").hidden = false;
-        show("happy", pieces === 1 ? "piece cast" : "pieces cast", "Keep this page open and your screen on.");
+        show("happy", "Casting the spell", "Keep this page open and your screen on.");
       }
     }
   };
@@ -94,6 +109,8 @@ const onMessage = {
   },
   job(message) {
     pieces = 0;
+    lastAnnouncementTime = Date.now();
+    find("progress").textContent = "";
     find("count").hidden = true;
     worker.postMessage(message);
   },
@@ -108,8 +125,17 @@ const onMessage = {
     if (!pieces) show("busy", "Casting your first piece", "Keep this page open and your screen on.");
   },
   finish() {
-    if (pieces) show("happy", pieces === 1 ? "piece cast. Well done, wizlet!" : "pieces cast. Well done, wizlet!", "Stay for the next spell.");
-    else rest();
+    if (pieces) {
+      const message = pieces === 1 ? "1 piece cast" : `${pieces} pieces cast`;
+
+      if (find("progress").textContent !== message) {
+        find("progress").textContent = message;
+     }
+
+     show("happy", "Well done, wizlet!", "Stay for the next spell.");
+    } else {
+     rest();
+    }
   },
 };
 
