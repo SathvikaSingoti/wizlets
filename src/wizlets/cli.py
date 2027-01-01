@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import json
 import time
+from pathlib import Path
 
-from . import JobError, Party, __version__, demos, fake
+from . import JobError, Party, Report, __version__, demos, fake
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -25,6 +28,9 @@ def main(arguments: list[str] | None = None) -> int:
     show.add_argument("--public-url", help="your tunnel's address, if you use one")
     show.add_argument("--no-browser", action="store_true", help="don't open the dashboard")
     show.add_argument("--once", action="store_true", help="exit when the job is done")
+    show.add_argument(
+        "--save", type=_report_path, metavar="FILE", help="save the latest run as .json or .csv"
+    )
     show.set_defaults(action=run_demo)
 
     bench = commands.add_parser("bench", help="measure the speedup with pretend phones")
@@ -38,6 +44,25 @@ def main(arguments: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("\nBye, wizlets.")
         return 0
+
+
+def _report_path(value: str) -> Path:
+    path = Path(value)
+    if path.suffix.lower() not in {".json", ".csv"}:
+        raise argparse.ArgumentTypeError("file name must end in .json or .csv")
+    return path
+
+
+def _save_report(path: Path, demo: str, report: Report) -> None:
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        if path.suffix.lower() == ".json":
+            data = {"demo": demo, "seconds": report.seconds, "pieces": report.pieces}
+            json.dump(data, stream, ensure_ascii=False, indent=2)
+            return
+        writer = csv.writer(stream)
+        writer.writerow(["demo", "seconds", "wizlet", "pieces"])
+        for name, pieces in report.pieces.items():
+            writer.writerow([demo, report.seconds, name, pieces])
 
 
 def run_demo(options: argparse.Namespace) -> int:
@@ -63,6 +88,12 @@ def run_demo(options: argparse.Namespace) -> int:
         helpers = [fake.spawn(local, options.slow) for _ in range(options.fake)]
         while True:
             _play(party, demos.load(options.name), max(options.wait_for, options.fake))
+            if options.save:
+                try:
+                    _save_report(options.save, options.name, party.last_report)
+                except OSError as error:
+                    print(f"Could not save {options.save}: {error}")
+                    return 1
             if options.once:
                 return 0
             input("\nPress Enter to go again, or Ctrl+C to stop. ")
