@@ -35,6 +35,14 @@ function remember(storage) {
   }
 }
 
+function updateCount(finished = false) {
+  find("count").textContent = pieces;
+  find("count").hidden = !pieces;
+
+  const label = pieces === 1 ? "piece cast" : "pieces cast";
+  find("piece-label").textContent = pieces ? label + (finished ? ". " : "") : "";
+}
+
 function show(mood, status, note = "") {
   wizard.dataset.mood = mood;
 
@@ -87,9 +95,8 @@ function startWorker() {
           lastAnnouncementTime = currentTime;
           find("progress").textContent = pieces === 1 ? `${pieces} piece cast` : `${pieces} pieces cast`;
         }
-        find("count").textContent = pieces;
-        find("count").hidden = false;
-        show("happy", "Casting the spell", "Keep this page open and your screen on.");
+        updateCount();
+        show("happy", "", "Keep this page open and your screen on.");
       }
     }
   };
@@ -111,8 +118,8 @@ const onMessage = {
     pieces = message.pieces ?? 0;
     lastAnnouncementTime = Date.now();
     find("progress").textContent = "";
-    find("count").textContent = pieces;
-    find("count").hidden = !pieces;
+    updateCount();
+    if (pieces) show("happy", "", "Keep this page open and your screen on.");
     worker.postMessage(message);
   },
   piece(message) {
@@ -132,7 +139,7 @@ const onMessage = {
       if (find("progress").textContent !== message) {
         find("progress").textContent = message;
       }
-
+      updateCount(true);
       show("happy", "Well done, wizlet!", "Stay for the next spell.");
     } else {
       rest();
