@@ -79,7 +79,7 @@ def demo(quick=False):
 
 It's found automatically and tested by `test_every_demo_runs`. Aim for pieces that take 0.05 to 0.5 seconds on a laptop, since phones are several times slower.
 
-`view` picks how the dashboard draws it: `grid` (the default), `hunt`, `image` or `heat`. The existing demos show how each one works.
+`view` picks how the dashboard draws it: `grid` (the default), `hunt`, `image`, `heat` or `words`. The existing demos show how each one works.
 
 ## Where things are
 
@@ -118,6 +118,8 @@ I'll leave comments on specific lines. Push your fixes to the same branch and th
 ## Using AI tools
 
 That's fine. Read and run everything you send, and be ready to explain it in review. Pull requests that clearly weren't read or tested get closed, and you're welcome to try again.
+
+Write your own comments and replies, and run the tests on your own machine. Don't let a tool open pull requests or answer reviews for you. If that happens, I'll close the pull request.
 
 ## Be kind
 

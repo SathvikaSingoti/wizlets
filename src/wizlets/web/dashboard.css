@@ -21,6 +21,18 @@ h1 { font-size: clamp(36px, 4.4vw, 64px); font-weight: 650; line-height: 1; whit
   background: var(--night); border: 9px solid #cfe2ff; border-radius: 30px;
 }
 #view { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; }
+#save-picture {
+  display: block;
+  margin: 12px auto;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--candle);
+  color: var(--night);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
 /* A picture fills the whole mirror. If the shapes don't match, a little of the edges is cut off. */
 #view.picture { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
 #reveal {
@@ -35,6 +47,13 @@ aside { grid-area: side; display: flex; flex-direction: column; }
 #qr { background: #fff; padding: 12px; border-radius: 8px; }
 #qr svg { display: block; width: 100%; height: auto; }
 .scan { font-size: 20px; font-weight: 700; margin-top: 10px; }
+.join-link { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+#copy-link {
+  flex: none; padding: 6px 9px; border: 0; border-radius: 8px; cursor: pointer;
+  background: var(--candle); color: var(--night); font: inherit; font-size: 13px; font-weight: 700;
+}
+#copy-link:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+#copy-link:disabled { opacity: .6; cursor: default; }
 #url { font-size: 13px; overflow-wrap: anywhere; }
 dl { margin-top: auto; }
 dl div { display: flex; align-items: baseline; justify-content: space-between; border-top: 2px solid #5568c0; }
@@ -55,7 +74,7 @@ section::before {
 .post { position: relative; width: 84px; margin: 0 auto 4px; }
 .post .wizard { display: block; width: 100%; height: 105px; }
 .post b {
-  position: absolute; right: -10px; bottom: 6px; min-width: 28px; padding: 2px 7px; border-radius: 14px;
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; white-space: nowrap; min-width: 28px; padding: 2px 7px; border-radius: 14px;
   background: var(--night); color: #fff; font-size: 14px; font-variant-numeric: tabular-nums;
 }
 #wizlets li > span { display: block; min-height: 2.2em; }
@@ -68,12 +87,32 @@ section::before {
 .gone .hat { transform: translateY(74px); }
 .gone > span { opacity: .55; }
 
+.burst { position: absolute; inset: 0; pointer-events: none; }
+.burst i {
+  position: absolute; left: 50%; top: 46%; width: 10px; height: 10px; margin: -5px;
+  border-radius: 50%; background: var(--candle); box-shadow: 0 0 6px var(--candle);
+}
+.burst i:nth-child(even) { background: #fff; }
+
 @media (prefers-reduced-motion: no-preference) {
   #wizlets li { animation: arrive .4s cubic-bezier(.2, 1.4, .4, 1); }
   #reveal { animation: arrive .4s cubic-bezier(.2, 1.4, .4, 1); }
   .hat { transition: transform .45s cubic-bezier(.5, 0, .9, .6); }
+  .winner .wizard { animation: hop .5s cubic-bezier(.2, 1.5, .4, 1); }
+  .burst i { animation: spark .85s cubic-bezier(.15, .85, .3, 1) forwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winner .wizard { filter: drop-shadow(0 0 8px var(--candle)); }
+  .burst i { transform: translate(calc(var(--dx) * .75), calc(var(--dy) * .75)) scale(.85); opacity: .85; }
 }
 @keyframes arrive { from { transform: translateY(40px) scale(.6); opacity: 0; } }
+@keyframes hop { 50% { transform: translateY(-10px) scale(1.06); } }
+@keyframes spark {
+  0% { transform: translate(0, 0) scale(.4); opacity: 1; }
+  40% { transform: translate(calc(var(--dx) * .55), calc(var(--dy) * .55)) scale(1.2); opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(.3); opacity: 0; }
+}
 
 @media (max-width: 760px) {
   body { height: auto; min-height: 100vh; padding: 20px 20px 0; grid-template: "main" auto "side" auto "snow" 178px / minmax(0, 1fr); gap: 20px; }

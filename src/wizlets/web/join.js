@@ -37,6 +37,13 @@ function show(mood, status, note = "") {
   find("note").textContent = note;
 }
 
+// When the wizard is clicked (awake/happy) we add the animation.the animation class is removed  when it ends.
+wizard.addEventListener("click", () => {
+  const mood = wizard.dataset.mood;
+  if (mood === "awake" || mood === "happy") wizard.classList.add("tapped");
+});
+wizard.addEventListener("animationend", () => wizard.classList.remove("tapped"));
+
 function send(message) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
 }
@@ -86,11 +93,14 @@ const onMessage = {
     if (awake) send({ type: "ready" });
   },
   job(message) {
-    pieces = 0;
-    find("count").hidden = true;
+    pieces = message.pieces ?? 0;
+    find("count").textContent = pieces;
+    find("count").hidden = !pieces;
     worker.postMessage(message);
   },
   piece(message) {
+    //Wizard animation is stopped when a piece is cast. 
+    wizard.classList.remove("tapped");
     worker.postMessage(message);
     // Stay happy for a beat before looking busy again, so progress is visible.
     setTimeout(() => {

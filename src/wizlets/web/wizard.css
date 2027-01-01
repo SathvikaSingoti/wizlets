@@ -46,3 +46,12 @@
   to { transform: translate(3px, 2px); }
 }
 @keyframes twinkle { from { opacity: .15; } to { opacity: 1; } }
+
+.wizard { touch-action: manipulation; }
+.wizard.tapped .sparks { display: inline; }
+.wizard.tapped .sparks path { animation: spark .6s; }
+@keyframes spark { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .wizard.tapped { animation: hop .6s; }
+}
+@keyframes hop { 50% { transform: translateY(-8%); } }
