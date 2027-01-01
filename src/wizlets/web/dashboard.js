@@ -8,6 +8,7 @@ const wizlets = new Map(); // id -> { name, colour, pieces, item, wizard, badge 
 let job = null;
 let view = null;
 let done = 0;
+let winner = null;
 let startedAt = null;
 let waiting = "Waiting for a spell";
 
@@ -169,6 +170,7 @@ function addWizlet({ id, name, colour, ready, pieces }, here = true) {
     colour,
     pieces,
     item,
+    post,
     wizard,
     badge,
     ready,
@@ -203,12 +205,30 @@ function showStatus() {
   find("status").textContent = note ? `${status} · ${note}` : status;
 }
 
+function celebrate(finder) {
+  finder.item.classList.add("winner");
+  const burst = document.createElement("div");
+  burst.className = "burst";
+  burst.setAttribute("aria-hidden", "true");
+  const count = 10;
+  for (let i = 0; i < count; i++) {
+    const spark = document.createElement("i");
+    const angle = (Math.PI * 2 * i) / count + (i % 2 ? 0.15 : -0.15);
+    const radius = i % 2 ? 46 : 36;
+    spark.style.setProperty("--dx", `${Math.round(Math.cos(angle) * radius)}px`);
+    spark.style.setProperty("--dy", `${Math.round(Math.sin(angle) * radius)}px`);
+    burst.append(spark);
+  }
+  finder.post.append(burst);
+}
+
 // ---- messages from the party ----
 
 function setJob(next) {
   job = next;
   savePicture.hidden = true;
   done = 0;
+  winner = null;
   startedAt = null;
   view = new VIEWS[job.view.kind](job);
   canvas.classList.toggle("picture", job.view.kind === "image");
@@ -218,6 +238,8 @@ function setJob(next) {
   for (const wizlet of wizlets.values()) {
     wizlet.pieces = 0;
     wizlet.badge.textContent = 0;
+    wizlet.item.classList.remove("winner");
+    wizlet.post.querySelector(".burst")?.remove();
   }
   showProgress();
 }
@@ -229,7 +251,9 @@ function showProgress() {
 function pieceDone(piece, id, value) {
   const wizlet = wizlets.get(id);
   done += 1;
-  view.finished(piece, wizlet.colour, value ? JSON.parse(value) : null);
+  const parsed = value ? JSON.parse(value) : null;
+  view.finished(piece, wizlet.colour, parsed);
+  if (view instanceof HuntView && parsed !== null) winner = id;
   showProgress();
 }
 
@@ -321,9 +345,11 @@ const onMessage = {
     savePicture.hidden = false;
     find("seconds").textContent = seconds.toFixed(1);
     const best = [...wizlets.values()].reduce((a, b) => (b.pieces > a.pieces ? b : a));
-    waiting = `Done. ${best.name} cast the most.`;
+    const finder = winner !== null ? wizlets.get(winner) : null;
+    waiting = finder ? `Done. ${finder.name} found it!` : `Done. ${best.name} cast the most.`;
     showStatus();
     for (const id of wizlets.keys()) if (!wizlets.get(id).item.classList.contains("gone")) mood(id, "happy");
+    if (finder && !finder.item.classList.contains("gone")) celebrate(finder);
   },
   failed({ error }) {
     startedAt = null;
