@@ -8,6 +8,7 @@ to swap for a smarter one.
 The rules:
 
 * Wizlets pull work. A fast phone asks more often, so it naturally does more.
+* Pieces that are done before the job starts never go out.
 * When a wizlet leaves, its pieces go back to the front of the queue.
 * When the queue is empty, idle wizlets double up on the slowest running piece.
   Whichever copy finishes first wins and the other is ignored.
@@ -36,15 +37,15 @@ class Scheduler:
     max_copies: int = 2
     lease_seconds: float = 120.0
     min_straggle_seconds: float = 2.0
+    done: set[int] = field(default_factory=set)
 
     pending: deque[int] = field(init=False)
     running: dict[int, dict[str, float]] = field(init=False, default_factory=dict)
-    done: set[int] = field(init=False, default_factory=set)
     failures: dict[int, int] = field(init=False, default_factory=dict)
     durations: list[float] = field(init=False, default_factory=list)
 
     def __post_init__(self) -> None:
-        self.pending = deque(range(self.total))
+        self.pending = deque(piece for piece in range(self.total) if piece not in self.done)
 
     @property
     def finished(self) -> bool:

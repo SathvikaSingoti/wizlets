@@ -93,6 +93,7 @@ average_roll.local(1)  # run it on your laptop, to check it first
 - `packages` can be anything [Pyodide ships](https://pyodide.org/en/stable/usage/packages-in-pyodide.html).
 - `min_wizlets` waits for that many phones before starting.
 - `stop_when=lambda result: ...` ends the job early once one result matches.
+- `resume=True` saves finished pieces in `~/.cache/wizlets/jobs`, so a restarted script only sends the missing ones. Leave it off when the same item gives a new answer each time, like a simulation without a seed.
 - `wizlets.host(port=9000)` changes the settings, if you call it before the first job.
 
 ## When phones can't connect

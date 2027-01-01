@@ -12,6 +12,16 @@ def test_pieces_go_out_in_order_and_the_job_finishes():
     assert jobs.finished
 
 
+def test_pieces_that_are_already_done_never_go_out():
+    jobs = Scheduler(4, done={0, 2})
+    assert [jobs.next_piece("ana", 0), jobs.next_piece("bo", 0)] == [1, 3]
+    assert jobs.next_piece("cy", 0) is None
+    jobs.complete("ana", 1, 1)
+    assert not jobs.finished
+    jobs.complete("bo", 3, 1)
+    assert jobs.finished
+
+
 def test_a_leaving_wizlet_gives_its_piece_back_first_in_line():
     jobs = Scheduler(3)
     jobs.next_piece("ana", 0)

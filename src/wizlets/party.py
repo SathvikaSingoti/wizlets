@@ -22,7 +22,7 @@ import segno
 from aiohttp import ClientSession, WSMsgType, web
 from aiohttp.http_exceptions import BadHttpMessage
 
-from . import runtime
+from . import runtime, saves
 from .names import pick_colour, pick_name
 from .packing import pack
 from .scheduler import Scheduler
@@ -102,6 +102,7 @@ class Job:
     stop_when: Callable[[Any], bool] | None
     scheduler: Scheduler
     finished: asyncio.Future[None]
+    save_to: Path | None = None
     id: str = field(default_factory=lambda: secrets.token_hex(4))
     started: float | None = None
     results: dict[int, Any] = field(default_factory=dict)
@@ -110,6 +111,16 @@ class Job:
 
     def public(self) -> dict[str, Any]:
         return {"id": self.id, "title": self.title, "total": len(self.items), "view": self.view}
+
+    def keep(self, piece: int, text: str, value: Any) -> None:
+        self.results[piece] = value
+        if self.view["kind"] != "grid":  # the plain grid only needs to know who did it
+            self.shown[piece] = text
+
+    def pieces_done(self) -> list[list[Any]]:
+        """For the dashboard: number, who did it (None if it was saved) and value."""
+        who = {piece: wizlet.id for piece, wizlet in self.owners.items()}
+        return [[piece, who.get(piece), self.shown.get(piece)] for piece in self.results]
 
 
 @dataclass
@@ -200,26 +211,36 @@ class Party:
         view: dict[str, Any] | None = None,
         stop_when: Callable[[Any], bool] | None = None,
         min_wizlets: int = 1,
+        resume: bool = False,
     ) -> list[Any]:
         """Run function(item) for every item, across every phone. Blocks until done.
 
         Results come back in the same order as the items. With stop_when, the job
-        ends as soon as one result matches, and unfinished pieces are None.
+        ends as soon as one result matches, and unfinished pieces are None. With
+        resume, finished pieces are saved on this laptop, and running the same job
+        again only sends the missing ones. saves.py says what "the same job" means.
         """
         source = pack(function)
+        packages = list(packages)
         encoded = [runtime.encode(item) for item in items]
         if not encoded:
             return []
+        save_to, saved = None, {}
+        if resume:
+            save_to = saves.path_for(PYODIDE_VERSION, source, function.__name__, packages, encoded)
+            saved = saves.load(save_to, len(encoded))
         self.start()
         work = self._run(
             min_wizlets,
+            saved,
             title=title or function.__name__,
             name=function.__name__,
             source=source,
-            packages=list(packages),
+            packages=packages,
             items=encoded,
             view=view or {"kind": "grid"},
             stop_when=stop_when,
+            save_to=save_to,
         )
         waiting = asyncio.run_coroutine_threadsafe(work, self._loop)
         try:
@@ -236,21 +257,36 @@ class Party:
 
     # ---- jobs ----
 
-    async def _run(self, min_wizlets: int, **details: Any) -> list[Any]:
+    async def _run(
+        self, min_wizlets: int, saved: dict[int, tuple[str, Any]], **details: Any
+    ) -> list[Any]:
         if self._job:
             raise RuntimeError("This party is already running a job. Wait for it to finish.")
         total = len(details["items"])
         finished = asyncio.get_running_loop().create_future()
-        job = self._job = Job(scheduler=Scheduler(total), finished=finished, **details)
-        self._tell_watchers(type="job", job=job.public(), needs=min_wizlets)
+        scheduler = Scheduler(total, done=set(saved))
+        job = self._job = Job(scheduler=scheduler, finished=finished, **details)
+        for piece, (text, value) in saved.items():
+            job.keep(piece, text, value)
+        if saved:
+            self._say(f"Picking up where it stopped: {len(saved)} of {total} pieces are done")
+        elif job.save_to:
+            self._say("Nothing saved for this job yet, so it starts from the beginning")
+        self._tell_watchers(
+            type="job", job=job.public(), needs=min_wizlets, saved=job.pieces_done()
+        )
         for wizlet in self._known.values():
             wizlet.busy = False
             wizlet.pieces = 0
         for wizlet in self._wizlets.values():
             self._send_job(wizlet)
         try:
-            while sum(wizlet.ready for wizlet in self._wizlets.values()) < min_wizlets:
-                await asyncio.sleep(0.1)
+            values = job.results.values()
+            if scheduler.finished or (job.stop_when and any(map(job.stop_when, values))):
+                finished.set_result(None)  # what was saved is enough, so no phone is needed
+            else:
+                while sum(wizlet.ready for wizlet in self._wizlets.values()) < min_wizlets:
+                    await asyncio.sleep(0.1)
             job.started = time.monotonic()
             self._tell_watchers(type="go")
             while not finished.done():
@@ -298,10 +334,9 @@ class Party:
         wizlet.busy = False
         if job.scheduler.complete(wizlet.id, piece, time.monotonic()).accepted:
             wizlet.pieces += 1
-            job.results[piece] = value
             job.owners[piece] = wizlet
-            if job.view["kind"] != "grid":  # the plain grid only needs to know who did it
-                job.shown[piece] = text
+            job.keep(piece, text, value)
+            self._save(job, piece, text)
             self._tell_watchers(
                 type="done", piece=piece, wizlet=wizlet.id, value=job.shown.get(piece)
             )
@@ -313,6 +348,15 @@ class Party:
             if enough:
                 job.finished.set_result(None)
         self._hand_out_work()
+
+    def _save(self, job: Job, piece: int, text: str) -> None:
+        if not job.save_to:
+            return
+        try:
+            saves.add(job.save_to, piece, text)
+        except OSError as error:  # a full disk, say. That's no reason to lose the job.
+            job.save_to = None
+            self._say(f"Couldn't save a finished piece, so carrying on without saving: {error}")
 
     def _on_error(self, job: Job, wizlet: Wizlet, piece: int, text: str) -> None:
         wizlet.busy = False
@@ -505,7 +549,7 @@ class Party:
             state["job"] = job.public()
             state["elapsed"] = time.monotonic() - job.started if job.started else None
             state["running"] = [[p, f] for p, on in job.scheduler.running.items() for f in on]
-            state["done"] = [[p, wizlet.id, job.shown.get(p)] for p, wizlet in job.owners.items()]
+            state["done"] = job.pieces_done()
         state["wizlets"] = list(wizlets.values())
         return state
 
@@ -516,8 +560,12 @@ class Party:
     # ---- terminal ----
 
     def _say(self, text: str) -> None:
-        if not self.quiet:
+        if self.quiet:
+            return
+        try:
             print(f"  {text}", flush=True)
+        except UnicodeEncodeError:  # a path in Hindi, say, and a terminal without those letters
+            print(f"  {text.encode('ascii', 'backslashreplace').decode()}", flush=True)
 
     def _print_invite(self) -> None:
         drawing = io.StringIO()

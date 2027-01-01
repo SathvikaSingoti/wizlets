@@ -25,6 +25,7 @@ def main(arguments: list[str] | None = None) -> int:
     show.add_argument("--public-url", help="your tunnel's address, if you use one")
     show.add_argument("--no-browser", action="store_true", help="don't open the dashboard")
     show.add_argument("--once", action="store_true", help="exit when the job is done")
+    show.add_argument("--resume", action="store_true", help="keep finished pieces for the next run")
     show.set_defaults(action=run_demo)
 
     bench = commands.add_parser("bench", help="measure the speedup with pretend phones")
@@ -62,7 +63,8 @@ def run_demo(options: argparse.Namespace) -> int:
         local = f"http://127.0.0.1:{party.port}/j/{party.join_url.rsplit('/', 1)[1]}"
         helpers = [fake.spawn(local, options.slow) for _ in range(options.fake)]
         while True:
-            _play(party, demos.load(options.name), max(options.wait_for, options.fake))
+            needed = max(options.wait_for, options.fake)
+            _play(party, demos.load(options.name), needed, options.resume)
             if options.once:
                 return 0
             input("\nPress Enter to go again, or Ctrl+C to stop. ")
@@ -75,7 +77,7 @@ def run_demo(options: argparse.Namespace) -> int:
             helper.terminate()
 
 
-def _play(party: Party, demo: demos.Demo, min_wizlets: int) -> None:
+def _play(party: Party, demo: demos.Demo, min_wizlets: int, resume: bool) -> None:
     results = party.run(
         demo.function,
         demo.items,
@@ -84,6 +86,7 @@ def _play(party: Party, demo: demos.Demo, min_wizlets: int) -> None:
         view=demo.view,
         stop_when=demo.stop_when,
         min_wizlets=min_wizlets,
+        resume=resume,
     )
     report = party.last_report
     print(f"\n{demo.wrap_up(results)}\nTook {report.seconds:.1f} seconds.\n")
