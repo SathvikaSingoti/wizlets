@@ -93,8 +93,9 @@ const onMessage = {
     if (awake) send({ type: "ready" });
   },
   job(message) {
-    pieces = 0;
-    find("count").hidden = true;
+    pieces = message.pieces ?? 0;
+    find("count").textContent = pieces;
+    find("count").hidden = !pieces;
     worker.postMessage(message);
   },
   piece(message) {

@@ -292,6 +292,7 @@ class Party:
                 name=job.name,
                 source=job.source,
                 packages=job.packages,
+                pieces=wizlet.pieces,
             )
 
     def _hand_out_work(self) -> None:
