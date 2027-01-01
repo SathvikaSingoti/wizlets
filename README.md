@@ -41,6 +41,7 @@ These demos come with it:
 
 | Demo | What the phones do |
 |---|---|
+| `birthday` | fill rooms with random birthdays to see how soon two people share one |
 | `fractal` | conjure one big picture, tile by tile |
 | `lock` | race to break a lock by guessing its five-letter word |
 | `primes` | hunt for prime numbers, each in a different stretch |
