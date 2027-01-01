@@ -138,7 +138,9 @@ class Party:
         self.quiet = quiet
         self.last_report: Report | None = None
 
-        self._join_key = secrets.token_urlsafe(6)
+        self._join_key = "".join(
+            secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(8)
+        )
         self._host_key = secrets.token_urlsafe(16)
         self._wizlets: dict[str, Wizlet] = {}
         self._known: dict[str, Wizlet] = {}  # token -> wizlet, including the ones who left

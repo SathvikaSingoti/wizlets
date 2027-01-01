@@ -245,3 +245,15 @@ def test_you_need_the_link_to_get_in(party):
     for path in ("/", "/j/wrong", "/d/wrong", "/static/..%2fparty.py", "/pyodide/..%2f..%2fx"):
         with pytest.raises(urllib.error.HTTPError, match="404"):
             urllib.request.urlopen(base + path)
+
+
+def test_join_key_is_easy_to_type():
+    allowed = set("abcdefghjkmnpqrstuvwxyz23456789")
+
+    for _ in range(100):
+        party = Party(open_dashboard=False)
+        key = party._join_key
+
+        assert len(key) == 8
+        assert set(key) <= allowed
+        assert party.join_url.endswith(f"/j/{key}")
