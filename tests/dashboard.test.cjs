@@ -9,7 +9,7 @@ test("a late arrival gets its own clock and restored pieces do not inflate speed
   let now = 5000;
   const page = vm.createContext({
     document: {
-      getElementById: () => ({ getContext: () => ({}) }),
+      getElementById: () => ({ getContext: () => ({}), addEventListener() {} }),
       fonts: { load: () => ({ finally() {} }) },
     },
     performance: { now: () => now },
