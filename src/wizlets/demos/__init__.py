@@ -21,7 +21,7 @@ class Demo:
     """Runs on the phones, once per item."""
     items: list[Any]
     view: dict[str, Any] = field(default_factory=lambda: {"kind": "grid"})
-    """How the dashboard draws it: grid, hunt, image or heat."""
+    """How the dashboard draws it: grid, hunt, image, heat or words."""
     stop_when: Callable[[Any], bool] | None = None
     """Finish early once a result makes this true."""
     packages: list[str] = field(default_factory=list)

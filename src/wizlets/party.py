@@ -31,6 +31,11 @@ PYODIDE_VERSION = "314.0.8"
 PYODIDE_URL = f"https://cdn.jsdelivr.net/pyodide/v{PYODIDE_VERSION}/full/"
 MAX_MESSAGE_BYTES = 16 * 1024 * 1024
 REPLACED = 4001  # close code: this wizard came back on a newer connection
+NO_JOIN_HINT_AFTER = 20.0
+NO_JOIN_HINT = (
+    "Still waiting for a phone. Check it is on the same Wi-Fi, "
+    "try a hotspot, or run with --fake 4 to try without a phone."
+)
 WEB = resources.files("wizlets") / "web"
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -249,7 +254,16 @@ class Party:
         for wizlet in self._wizlets.values():
             self._send_job(wizlet)
         try:
+            wait_started = time.monotonic()
+            hinted = False
             while sum(wizlet.ready for wizlet in self._wizlets.values()) < min_wizlets:
+                if (
+                    not hinted
+                    and not self._wizlets
+                    and time.monotonic() - wait_started >= NO_JOIN_HINT_AFTER
+                ):
+                    self._say(NO_JOIN_HINT)
+                    hinted = True
                 await asyncio.sleep(0.1)
             job.started = time.monotonic()
             self._tell_watchers(type="go")
@@ -278,6 +292,7 @@ class Party:
                 name=job.name,
                 source=job.source,
                 packages=job.packages,
+                pieces=wizlet.pieces,
             )
 
     def _hand_out_work(self) -> None:

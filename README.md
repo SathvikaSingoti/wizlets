@@ -37,13 +37,15 @@ Scan the code with a phone on the same Wi-Fi. No phone nearby? Use pretend ones:
 wizlets demo fractal --fake 4
 ```
 
-There are three demos to start with:
+These demos come with it:
 
 | Demo | What the phones do |
 |---|---|
 | `fractal` | conjure one big picture, tile by tile |
 | `lock` | race to break a lock by guessing its five-letter word |
+| `primes` | hunt for prime numbers, each in a different stretch |
 | `tune` | each brew a small neural network with different settings |
+| `words` | count the words in a Sherlock Holmes book, a few pages each |
 
 ## What it's good at
 

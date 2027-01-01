@@ -83,7 +83,7 @@ function startWorker() {
       if (data.type === "result") {
         pieces += 1;
         const currentTime = Date.now();
-        if(currentTime - lastAnnouncementTime >= 5000){
+        if (currentTime - lastAnnouncementTime >= 5000) {
           lastAnnouncementTime = currentTime;
           find("progress").textContent = pieces === 1 ? `${pieces} piece cast` : `${pieces} pieces cast`;
         }
@@ -108,10 +108,11 @@ const onMessage = {
     if (awake) send({ type: "ready" });
   },
   job(message) {
-    pieces = 0;
+    pieces = message.pieces ?? 0;
     lastAnnouncementTime = Date.now();
     find("progress").textContent = "";
-    find("count").hidden = true;
+    find("count").textContent = pieces;
+    find("count").hidden = !pieces;
     worker.postMessage(message);
   },
   piece(message) {
@@ -130,11 +131,11 @@ const onMessage = {
 
       if (find("progress").textContent !== message) {
         find("progress").textContent = message;
-     }
+      }
 
-     show("happy", "Well done, wizlet!", "Stay for the next spell.");
+      show("happy", "Well done, wizlet!", "Stay for the next spell.");
     } else {
-     rest();
+      rest();
     }
   },
 };

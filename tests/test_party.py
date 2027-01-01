@@ -226,6 +226,61 @@ def test_a_reload_mid_piece_hands_the_piece_back(party, old_is_open):
     assert party.last_report.pieces == {name: 2}
 
 
+def test_a_reload_mid_job_keeps_its_piece_count(party):
+    async def next_piece(ws):
+        while (message := await ws.receive_json(timeout=5))["type"] != "piece":
+            pass
+        return message
+
+    async def answer(ws, message, value="2.0"):
+        await ws.send_json(
+            {"type": "result", "job": message["job"], "piece": message["piece"], "value": value}
+        )
+
+    async def reload_mid_job():
+        async with phone(party) as (old, before):
+            await old.send_json({"type": "ready"})
+            await answer(old, await next_piece(old))  # one piece done, count is 1
+            held = await next_piece(old)  # busy with the second piece, not answered yet
+            async with phone(party, token=before["token"], mine=1) as (new, after):
+                assert after == before
+                job = await new.receive_json(timeout=5)  # welcome is consumed by phone()
+                assert job["type"] == "job"
+                assert job["pieces"] == 1
+                await new.send_json({"type": "ready"})
+                again = await next_piece(new)
+                assert again["piece"] == held["piece"]
+                await answer(new, again)
+                while (await new.receive_json(timeout=5))["type"] != "finish":
+                    pass
+        return before["name"], before["token"]
+
+    async def check_next_job_starts_at_zero(token):
+        async with phone(party, token=token, mine=1) as (ws, _):
+            job = await ws.receive_json(timeout=5)
+            assert job["type"] == "job"
+            assert job["pieces"] == 0
+            await ws.send_json({"type": "ready"})
+            await answer(ws, await next_piece(ws), value="3.0")
+            while (await ws.receive_json(timeout=5))["type"] != "finish":
+                pass
+
+    results = []
+    job = threading.Thread(target=lambda: results.extend(party.run(root, [4, 4])), daemon=True)
+    job.start()
+    name, token = asyncio.run(reload_mid_job())
+    job.join(timeout=5)
+    assert results == [2, 2]
+    assert party.last_report.pieces == {name: 2}
+
+    results.clear()
+    job = threading.Thread(target=lambda: results.extend(party.run(root, [9])), daemon=True)
+    job.start()
+    asyncio.run(check_next_job_starts_at_zero(token))
+    job.join(timeout=5)
+    assert results == [3]
+
+
 @pytest.mark.parametrize("name", demos.names())
 def test_every_demo_runs(party, name):
     party.invite()
@@ -245,3 +300,50 @@ def test_you_need_the_link_to_get_in(party):
     for path in ("/", "/j/wrong", "/d/wrong", "/static/..%2fparty.py", "/pyodide/..%2f..%2fx"):
         with pytest.raises(urllib.error.HTTPError, match="404"):
             urllib.request.urlopen(base + path)
+
+
+def test_no_join_hint_shows_once_unless_quiet_or_joined(party, monkeypatch, capsys):
+    from concurrent.futures import CancelledError
+
+    from wizlets import party as party_module
+
+    monkeypatch.setattr(party_module, "NO_JOIN_HINT_AFTER", 0.05)
+
+    def wait_and_cancel(seconds):
+        future = asyncio.run_coroutine_threadsafe(
+            party._run(
+                1,
+                title="wait",
+                name="root",
+                source="def root(n): return n",
+                packages=[],
+                items=["0"],
+                view={"kind": "grid"},
+                stop_when=None,
+            ),
+            party._loop,
+        )
+        time.sleep(seconds)
+        future.cancel()
+        with pytest.raises(CancelledError):
+            future.result(timeout=2)
+        deadline = time.monotonic() + 1.0
+        while party._job is not None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert party._job is None
+
+    party.quiet = False
+    wait_and_cancel(0.35)
+    assert capsys.readouterr().out.count(party_module.NO_JOIN_HINT) == 1
+
+    party.quiet = True
+    wait_and_cancel(0.25)
+    assert capsys.readouterr().out == ""
+
+    async def wait_with_unready_wizlet():
+        async with ClientSession() as session, session.ws_connect(f"{party.join_url}/ws"):
+            await asyncio.to_thread(wait_and_cancel, 0.25)
+
+    party.quiet = False
+    asyncio.run(wait_with_unready_wizlet())
+    assert party_module.NO_JOIN_HINT not in capsys.readouterr().out

@@ -8,8 +8,28 @@ const wizlets = new Map(); // id -> { name, colour, pieces, item, wizard, badge 
 let job = null;
 let view = null;
 let done = 0;
+let winner = null;
 let startedAt = null;
 let waiting = "Waiting for a spell";
+
+const copyLink = find("copy-link");
+let copyTimer;
+
+copyLink.addEventListener("click", async () => {
+  const url = find("url");
+  try {
+    await navigator.clipboard.writeText(url.textContent);
+    copyLink.textContent = "Copied";
+  } catch {
+    // Leave the full link selected for manual copying if the browser blocks clipboard access.
+    window.getSelection().selectAllChildren(url);
+    copyLink.textContent = "Copy manually";
+  }
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => {
+    copyLink.textContent = "Copy link";
+  }, 1600);
+});
 
 // ---- views: how a job is drawn. Each one has started(), finished() and returned(). ----
 
@@ -144,9 +164,78 @@ class HeatView {
   }
 }
 
-const VIEWS = { grid: GridView, hunt: HuntView, image: ImageView, heat: HeatView };
+// The ten most common words so far. Counting is quick, so pieces wait in line and
+// one is added per frame. Otherwise the bars would jump straight to the end.
+class WordsView {
+  constructor({ total }) {
+    this.total = total;
+    this.done = 0;
+    this.line = [];
+    this.counts = new Map();
+    canvas.width = 1100;
+    canvas.height = 720;
+    this.draw();
+  }
+  returned() {}
+  started() {}
+  finished(_piece, _colour, words) {
+    this.line.push(words);
+    if (this.line.length === 1) requestAnimationFrame(() => this.add());
+  }
+  add() {
+    if (view !== this) return; // another job has the canvas now
+    this.done += 1;
+    for (const [word, count] of Object.entries(this.line[0])) {
+      this.counts.set(word, (this.counts.get(word) ?? 0) + count);
+    }
+    this.draw();
+    this.line.shift();
+    if (this.line.length) requestAnimationFrame(() => this.add());
+  }
+  draw() {
+    const top = [...this.counts].sort((a, b) => b[1] - a[1]).slice(0, 10);
+    // The longest bar only fills the row when every piece is in, so you can see them grow.
+    const share = this.done / this.total / (top[0]?.[1] ?? 1);
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    pen.font = "600 30px Bricolage, sans-serif";
+    pen.textBaseline = "middle";
+    for (let row = 0; row < 10; row++) {
+      const y = 26 + row * 68;
+      this.bar(y, 1, EMPTY);
+      if (!top[row]) continue;
+      const [word, count] = top[row];
+      this.bar(y, count * share, row === 0 ? "#ffd166" : "#a9d8ff");
+      pen.fillStyle = "#fff";
+      pen.textAlign = "right";
+      pen.fillText(word, 200, y + 28);
+      pen.textAlign = "left";
+      pen.fillText(count.toLocaleString("en"), 950, y + 28);
+    }
+  }
+  bar(y, part, colour) {
+    pen.fillStyle = colour;
+    pen.beginPath();
+    pen.roundRect(224, y, 700 * part, 56, 10);
+    pen.fill();
+  }
+}
+
+const VIEWS = {
+  grid: GridView,
+  hunt: HuntView,
+  image: ImageView,
+  heat: HeatView,
+  words: WordsView,
+};
 
 // ---- wizlets along the bottom ----
+
+function formatBadge(pieces, timedPieces, seconds) {
+  if (seconds <= 0) return String(pieces);
+  const rate = timedPieces / seconds;
+  const speed = rate < 0.1 ? "<0.1" : rate.toFixed(rate < 10 ? 1 : 0);
+  return `${pieces} · ${speed}/s`;
+}
 
 function addWizlet({ id, name, colour, ready, pieces }, here = true) {
   const item = document.createElement("li");
@@ -168,7 +257,10 @@ function addWizlet({ id, name, colour, ready, pieces }, here = true) {
     name,
     colour,
     pieces,
+    timedPieces: 0,
+    firstStart: null,
     item,
+    post,
     wizard,
     badge,
     ready,
@@ -203,12 +295,30 @@ function showStatus() {
   find("status").textContent = note ? `${status} · ${note}` : status;
 }
 
+function celebrate(finder) {
+  finder.item.classList.add("winner");
+  const burst = document.createElement("div");
+  burst.className = "burst";
+  burst.setAttribute("aria-hidden", "true");
+  const count = 10;
+  for (let i = 0; i < count; i++) {
+    const spark = document.createElement("i");
+    const angle = (Math.PI * 2 * i) / count + (i % 2 ? 0.15 : -0.15);
+    const radius = i % 2 ? 46 : 36;
+    spark.style.setProperty("--dx", `${Math.round(Math.cos(angle) * radius)}px`);
+    spark.style.setProperty("--dy", `${Math.round(Math.sin(angle) * radius)}px`);
+    burst.append(spark);
+  }
+  finder.post.append(burst);
+}
+
 // ---- messages from the party ----
 
 function setJob(next) {
   job = next;
   savePicture.hidden = true;
   done = 0;
+  winner = null;
   startedAt = null;
   view = new VIEWS[job.view.kind](job);
   canvas.classList.toggle("picture", job.view.kind === "image");
@@ -217,7 +327,11 @@ function setJob(next) {
   find("seconds").textContent = "0.0";
   for (const wizlet of wizlets.values()) {
     wizlet.pieces = 0;
+    wizlet.timedPieces = 0;
+    wizlet.firstStart = null;
     wizlet.badge.textContent = 0;
+    wizlet.item.classList.remove("winner");
+    wizlet.post.querySelector(".burst")?.remove();
   }
   showProgress();
 }
@@ -229,7 +343,9 @@ function showProgress() {
 function pieceDone(piece, id, value) {
   const wizlet = wizlets.get(id);
   done += 1;
-  view.finished(piece, wizlet.colour, value ? JSON.parse(value) : null);
+  const parsed = value ? JSON.parse(value) : null;
+  view.finished(piece, wizlet.colour, parsed);
+  if (view instanceof HuntView && parsed !== null) winner = id;
   showProgress();
 }
 
@@ -249,6 +365,7 @@ savePicture.addEventListener("click", downloadPicture);
 const onMessage = {
   hello(state) {
     find("url").textContent = state.url;
+    copyLink.disabled = !state.url;
     find("qr").innerHTML = state.qr;
     find("wizlets").replaceChildren();
     wizlets.clear();
@@ -307,23 +424,34 @@ const onMessage = {
     showStatus();
   },
   start({ piece, wizlet }) {
-    view.started(piece, wizlets.get(wizlet).colour);
+    const worker = wizlets.get(wizlet);
+    worker.firstStart ??= performance.now();
+    view.started(piece, worker.colour);
     mood(wizlet, "busy");
   },
   done({ piece, wizlet, value }) {
     pieceDone(piece, wizlet, value);
     const worker = wizlets.get(wizlet);
     worker.pieces += 1;
-    worker.badge.textContent = worker.pieces;
+    // A dashboard opened mid job has counts but no timing for earlier pieces.
+    if (worker.firstStart === null) {
+      worker.badge.textContent = worker.pieces;
+      return;
+    }
+    worker.timedPieces += 1;
+    const seconds = (performance.now() - worker.firstStart) / 1000;
+    worker.badge.textContent = formatBadge(worker.pieces, worker.timedPieces, seconds);
   },
   finish({ seconds }) {
     startedAt = null;
     savePicture.hidden = false;
     find("seconds").textContent = seconds.toFixed(1);
     const best = [...wizlets.values()].reduce((a, b) => (b.pieces > a.pieces ? b : a));
-    waiting = `Done. ${best.name} cast the most.`;
+    const finder = winner !== null ? wizlets.get(winner) : null;
+    waiting = finder ? `Done. ${finder.name} found it!` : `Done. ${best.name} cast the most.`;
     showStatus();
     for (const id of wizlets.keys()) if (!wizlets.get(id).item.classList.contains("gone")) mood(id, "happy");
+    if (finder && !finder.item.classList.contains("gone")) celebrate(finder);
   },
   failed({ error }) {
     startedAt = null;
