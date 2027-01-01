@@ -130,12 +130,14 @@ class Party:
         public_url: str | None = None,
         open_dashboard: bool = True,
         quiet: bool = False,
+        show_terminal_qr: bool = True,
     ) -> None:
         self.host = host
         self.port = port
         self.public_url = public_url.rstrip("/") if public_url else None
         self.open_dashboard = open_dashboard
         self.quiet = quiet
+        self.show_terminal_qr = show_terminal_qr
         self.last_report: Report | None = None
 
         self._join_key = secrets.token_urlsafe(6)
@@ -520,12 +522,13 @@ class Party:
             print(f"  {text}", flush=True)
 
     def _print_invite(self) -> None:
-        drawing = io.StringIO()
-        segno.make(self.join_url, error="m").terminal(out=drawing, compact=True, border=2)
-        try:
-            print(drawing.getvalue())
-        except UnicodeEncodeError:
-            print("  (this terminal can't draw the QR code, scan it from the dashboard)")
+        if self.show_terminal_qr:
+            drawing = io.StringIO()
+            segno.make(self.join_url, error="m").terminal(out=drawing, compact=True, border=2)
+            try:
+                print(drawing.getvalue())
+            except UnicodeEncodeError:
+                print("  (this terminal can't draw the QR code, scan it from the dashboard)")
         print(f"  Scan to join: {self.join_url}")
         print(f"  Dashboard:    {self.dashboard_url}\n", flush=True)
 
