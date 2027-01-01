@@ -15,6 +15,7 @@ from aiohttp import ClientSession, WSMsgType
 
 import wizlets
 from wizlets import JobError, Party, demos, fake
+from wizlets.party import _progress_text
 
 
 @pytest.fixture
@@ -99,6 +100,49 @@ def test_a_repeated_ready_is_only_printed_once(party, capsys):
     party.quiet = False
     name = asyncio.run(say_ready_twice())
     assert capsys.readouterr().out.count(f"  {name} is ready\n") == 1
+
+
+@pytest.mark.parametrize(
+    ("done", "total", "here", "elapsed", "expected"),
+    [
+        (137, 200, 4, 43.0, "137/200 pieces · 4 wizlets · about 20 s left"),
+        (0, 200, 4, 1.0, "0/200 pieces · 4 wizlets"),
+        (10, 200, 1, 10.0, "10/200 pieces · 1 wizlet · about 3 min left"),
+        (10, 200, 0, 10.0, "10/200 pieces · 0 wizlets"),
+        (200, 200, 4, 60.0, "200/200 pieces · 4 wizlets"),
+    ],
+)
+def test_progress_text(done, total, here, elapsed, expected):
+    assert _progress_text(done, total, here, elapsed) == expected
+
+
+def test_a_terminal_gets_a_live_line(party, capsys, monkeypatch):
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    party.quiet = False
+    party.invite()
+    party.run(nap, range(30))
+    output = capsys.readouterr().out
+    assert "\r  0/30 pieces" in output
+    assert output.endswith("\r  30/30 pieces · 1 wizlet\n")
+
+
+def test_joined_and_left_lines_go_above_the_live_line(capsys):
+    party = Party()
+    party._progress = "  3/9 pieces · 1 wizlet"
+    party._say("+ Osric joined (2 here)")
+    blank = " " * len(party._progress)
+    assert capsys.readouterr().out == (
+        f"\r{blank}\r  + Osric joined (2 here)\n  3/9 pieces · 1 wizlet"
+    )
+
+
+def test_no_live_line_when_output_is_not_a_terminal(party, capsys):
+    party.quiet = False
+    party.invite()
+    party.run(nap, range(30))
+    output = capsys.readouterr().out
+    assert "\r" not in output
+    assert "30 pieces" not in output
 
 
 @asynccontextmanager
