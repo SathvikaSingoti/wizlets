@@ -158,6 +158,7 @@ function connect() {
   };
   socket.onclose = ({ code }) => {
     if (code === REPLACED) token = null; // join as someone new, or we'd keep taking it from each other
+    find("piece-label").textContent = "";
     show("gone", "Lost the others", "Trying to get back in. Check that you're on the same Wi-Fi.");
     setTimeout(connect, retryIn);
     retryIn = Math.min(retryIn * 2, 10000);
