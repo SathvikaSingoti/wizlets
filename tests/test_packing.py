@@ -1,5 +1,6 @@
 import itertools as it
 import json
+import math
 import os.path
 import threading
 from math import sqrt
@@ -12,10 +13,16 @@ from wizlets.packing import pack
 LIMIT = 4
 SECRET = b"\x00\xff"
 LOCK = threading.Lock()
+NAN_VAL = float("nan")
+INF_VAL = float("inf")
+BOUNDS = (float("-inf"), [float("nan"), {"limit": float("inf")}])
 
 
 def helper(n):
     return n + LIMIT
+
+
+helper_alias = helper
 
 
 def everything(n, extra=LIMIT):
@@ -83,7 +90,30 @@ def test_closures_are_explained():
         pack(nested)
 
 
+def uses_non_finite(n):
+    return [
+        math.isnan(NAN_VAL),
+        math.isinf(INF_VAL) and INF_VAL > 0,
+        BOUNDS[0] == float("-inf"),
+        math.isnan(BOUNDS[1][0]),
+        BOUNDS[1][1]["limit"] == float("inf"),
+        n,
+    ]
+
+
+def uses_alias(n):
+    return helper_alias(n)
+
+
 def test_errors_come_back_as_tracebacks():
     worked, text = runtime.call(lambda n: 1 / n, "0")
     assert not worked
     assert "ZeroDivisionError" in text
+
+
+def test_non_finite_float_constants():
+    assert travel(uses_non_finite, 5) == [True, True, True, True, True, 5]
+
+
+def test_aliased_helper_functions():
+    assert travel(uses_alias, 3) == 7

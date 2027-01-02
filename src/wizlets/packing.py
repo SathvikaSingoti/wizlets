@@ -11,6 +11,7 @@ import ast
 import builtins
 import dis
 import inspect
+import math
 import os
 import textwrap
 import types
@@ -59,8 +60,13 @@ def _add_value(owner: str, name: str, value: object, parts: dict[str, str]) -> N
     if isinstance(value, types.ModuleType):
         parts[name] = f"import {value.__name__} as {name}"
         return
-    if isinstance(value, types.FunctionType) and value.__name__ == name and _is_yours(value):
-        _add_function(value, parts)
+    if isinstance(value, types.FunctionType) and _is_yours(value):
+        if value.__name__ != name:
+            if value.__name__ not in parts:
+                _add_function(value, parts)
+            parts[name] = f"{name} = {value.__name__}"
+        else:
+            _add_function(value, parts)
         return
     module = getattr(value, "__module__", None)
     if callable(value) and module and not _is_yours(value):
@@ -73,7 +79,26 @@ def _add_value(owner: str, name: str, value: object, parts: dict[str, str]) -> N
             f"{owner}() uses '{name}' ({type(value).__name__}), which can't be sent to a phone. "
             "Create it inside the function instead."
         ) from None
-    parts[name] = f"{name} = {value!r}"
+    parts[name] = f"{name} = {_literal(value)}"
+
+
+def _literal(value: object) -> str:
+    """Format a validated constant as valid Python source, handling nan and inf."""
+    if isinstance(value, float):
+        if math.isnan(value):
+            return "float('nan')"
+        if math.isinf(value):
+            return "float('inf')" if value > 0 else "float('-inf')"
+        return repr(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(_literal(item) for item in value) + "]"
+    if isinstance(value, tuple):
+        suffix = "," if len(value) == 1 else ""
+        return "(" + ", ".join(_literal(item) for item in value) + suffix + ")"
+    if isinstance(value, dict):
+        items = ", ".join(f"{_literal(k)}: {_literal(v)}" for k, v in value.items())
+        return "{" + items + "}"
+    return repr(value)
 
 
 def _is_yours(thing: Callable) -> bool:
