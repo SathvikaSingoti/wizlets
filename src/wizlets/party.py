@@ -6,8 +6,10 @@ import asyncio
 import io
 import json
 import logging
+import math
 import re
 import secrets
+import shutil
 import socket
 import sys
 import threading
@@ -143,6 +145,7 @@ class Party:
         self.open_dashboard = open_dashboard
         self.quiet = quiet
         self._qr_execution: int | None = None
+        self._progress = ""  # the live line that's on screen now, if any
         self.last_report: Report | None = None
 
         self._join_key = secrets.token_urlsafe(6)
@@ -270,6 +273,7 @@ class Party:
             job.started = time.monotonic()
             self._tell_watchers(type="go")
             while not finished.done():
+                self._show_progress()
                 self._hand_out_work()  # also wakes idle wizlets when a straggler appears
                 await asyncio.wait([finished], timeout=0.5)
             finished.result()  # raises if the job failed
@@ -281,6 +285,7 @@ class Party:
             self._tell_watchers(type="failed", error=str(error))
             raise
         finally:
+            self._end_progress()
             self._job = None
             for wizlet in self._wizlets.values():
                 wizlet.send(type="finish")
@@ -533,8 +538,36 @@ class Party:
     # ---- terminal ----
 
     def _say(self, text: str) -> None:
-        if not self.quiet:
-            print(f"  {text}", flush=True)
+        if self.quiet:
+            return
+        line = self._progress
+        if line:  # wipe the live line, print above it, then put it back
+            print(f"\r{' ' * len(line)}\r", end="")
+        print(f"  {text}", flush=True)
+        if line:
+            print(line, end="", flush=True)
+
+    def _show_progress(self, estimate: bool = True) -> None:
+        """Draw or redraw the live line. Only a terminal can redraw, so skip pipes and files."""
+        job = self._job
+        if self.quiet or not job or job.started is None:
+            return
+        if not sys.stdout or not sys.stdout.isatty():
+            return
+        elapsed = time.monotonic() - job.started if estimate else None
+        line = "  " + _progress_text(len(job.results), len(job.items), len(self._wizlets), elapsed)
+        # A line that wraps can't be redrawn, so cut it to fit a narrow window.
+        line = line[: shutil.get_terminal_size().columns - 1]
+        # Spaces cover what's left of a longer line. No ANSI codes, for older Windows terminals.
+        print(f"\r{line.ljust(len(self._progress))}\r{line}", end="", flush=True)
+        self._progress = line
+
+    def _end_progress(self) -> None:
+        """Leave the final count on screen and move to a fresh line."""
+        if self._progress:
+            self._show_progress(estimate=False)
+            print(flush=True)
+            self._progress = ""
 
     def _print_invite(self) -> None:
         if not self._display_notebook_qr():
@@ -576,6 +609,19 @@ def _score(job: Job) -> dict[str, int]:
     for wizlet in job.owners.values():
         score[wizlet.name] = score.get(wizlet.name, 0) + 1
     return dict(sorted(score.items(), key=lambda pair: -pair[1]))
+
+
+def _progress_text(done: int, total: int, here: int, elapsed: float | None) -> str:
+    """Like "137/200 pieces · 4 wizlets · about 20 s left"."""
+    parts = [
+        f"{done}/{total} {'piece' if total == 1 else 'pieces'}",
+        f"{here} {'wizlet' if here == 1 else 'wizlets'}",
+    ]
+    # No guess until something is done, or while there's nobody to do the rest.
+    if elapsed is not None and here and 0 < done < total:
+        left = math.ceil(elapsed / done * (total - done))
+        parts.append(f"about {left} s left" if left < 60 else f"about {round(left / 60)} min left")
+    return " · ".join(parts)
 
 
 def _web_file(name: str) -> web.Response:

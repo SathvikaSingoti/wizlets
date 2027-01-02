@@ -1,5 +1,8 @@
 const find = (id) => document.getElementById(id);
 const wizard = makeWizard("asleep", false);
+wizard.removeAttribute("aria-hidden");
+wizard.setAttribute("role", "img");
+wizard.setAttribute("aria-label", "A little wizard wearing a pointed hat with a star");
 find("stage").append(wizard);
 letItSnow(24);
 
@@ -7,6 +10,7 @@ let socket;
 let worker;
 let awake = false; // Python has finished loading
 let pieces = 0;
+let lastAnnouncementTime = 0;
 let retryIn = 1000;
 
 // The party gives each wizard a token, and sending it back gets you the same wizard.
@@ -31,10 +35,24 @@ function remember(storage) {
   }
 }
 
+function updateCount(finished = false) {
+  find("count").textContent = pieces;
+  find("count").hidden = !pieces;
+
+  const label = pieces === 1 ? "piece cast" : "pieces cast";
+  find("piece-label").textContent = pieces ? label + (finished ? ". " : "") : "";
+}
+
 function show(mood, status, note = "") {
   wizard.dataset.mood = mood;
-  find("status").textContent = status;
-  find("note").textContent = note;
+
+  if (find("status").textContent !== status) {
+    find("status").textContent = status;
+  }
+
+  if (find("note").textContent !== note) {
+    find("note").textContent = note;
+  }
 }
 
 // When the wizard is clicked (awake/happy) we add the animation.the animation class is removed  when it ends.
@@ -72,9 +90,13 @@ function startWorker() {
       send(data);
       if (data.type === "result") {
         pieces += 1;
-        find("count").textContent = pieces;
-        find("count").hidden = false;
-        show("happy", pieces === 1 ? "piece cast" : "pieces cast", "Keep this page open and your screen on.");
+        const currentTime = Date.now();
+        if (currentTime - lastAnnouncementTime >= 5000) {
+          lastAnnouncementTime = currentTime;
+          find("progress").textContent = pieces === 1 ? `${pieces} piece cast` : `${pieces} pieces cast`;
+        }
+        updateCount();
+        show("happy", "", "Keep this page open and your screen on.");
       }
     }
   };
@@ -99,6 +121,10 @@ const onMessage = {
     const title = String(message.title ?? "").trim();
     find("job-title").textContent = title;
     find("job-title").hidden = !title;
+    lastAnnouncementTime = Date.now();
+    find("progress").textContent = "";
+    updateCount();
+    if (pieces) show("happy", "", "Keep this page open and your screen on.");
     worker.postMessage(message);
   },
   piece(message) {
@@ -112,10 +138,20 @@ const onMessage = {
     if (!pieces) show("busy", "Casting your first piece", "Keep this page open and your screen on.");
   },
   finish() {
-    find("job-title").hidden = true;
-    find("job-title").textContent = "";
-    if (pieces) show("happy", pieces === 1 ? "piece cast. Well done, wizlet!" : "pieces cast. Well done, wizlet!", "Stay for the next spell.");
-    else rest();
+      find("job-title").hidden = true;
+      find("job-title").textContent = "";
+      if (pieces) {
+        const message = pieces === 1 ? "1 piece cast" : `${pieces} pieces cast`;
+        if (find("progress").textContent !== message) {
+          find("progress").textContent = message;
+        }
+        updateCount(true);
+        const headline = pieces === 1 ? "piece cast. Well done, wizlet!" : "pieces cast. Well done, wizlet!";
+        show("happy", headline, "Stay for the next spell.");
+      } else {
+        rest();
+      }
+
   },
 };
 
@@ -130,6 +166,7 @@ function connect() {
   };
   socket.onclose = ({ code }) => {
     if (code === REPLACED) token = null; // join as someone new, or we'd keep taking it from each other
+    find("piece-label").textContent = "";
     show("gone", "Lost the others", "Trying to get back in. Check that you're on the same Wi-Fi.");
     setTimeout(connect, retryIn);
     retryIn = Math.min(retryIn * 2, 10000);
