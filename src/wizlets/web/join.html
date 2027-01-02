@@ -19,6 +19,7 @@
   h1 { font-family: "Grenze", serif; font-size: clamp(40px, 13vw, 68px); font-weight: 700; line-height: .95; text-wrap: balance; }
   .wizard { height: min(48dvh, 92vw); align-self: center; }
   #status { font-size: 21px; font-weight: 600; min-height: 1.4em; text-wrap: balance; }
+  #job-title { font-size: clamp(20px, 5.4vw, 26px); font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
   #note { font-size: 16px; margin-top: 6px; max-width: 34ch; text-wrap: pretty; }
   #count { font-family: "Grenze", serif; font-size: clamp(64px, 24vw, 110px); font-weight: 800; line-height: .8; padding-bottom: .12em; }
 </style>
@@ -27,6 +28,7 @@
   <h1 id="name">Step inside</h1>
   <div id="stage" style="display:contents"></div>
   <main>
+    <p id="job-title" hidden></p>
     <p id="count" hidden></p>
     <p id="status" role="status">Finding the other wizlets</p>
     <p id="note">Your phone is about to help cast a big spell. Nothing gets installed.</p>

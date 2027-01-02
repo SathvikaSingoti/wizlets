@@ -96,6 +96,9 @@ const onMessage = {
     pieces = message.pieces ?? 0;
     find("count").textContent = pieces;
     find("count").hidden = !pieces;
+    const title = String(message.title ?? "").trim();
+    find("job-title").textContent = title;
+    find("job-title").hidden = !title;
     worker.postMessage(message);
   },
   piece(message) {
@@ -109,6 +112,8 @@ const onMessage = {
     if (!pieces) show("busy", "Casting your first piece", "Keep this page open and your screen on.");
   },
   finish() {
+    find("job-title").hidden = true;
+    find("job-title").textContent = "";
     if (pieces) show("happy", pieces === 1 ? "piece cast. Well done, wizlet!" : "pieces cast. Well done, wizlet!", "Stay for the next spell.");
     else rest();
   },
