@@ -116,6 +116,9 @@ const onMessage = {
   },
   job(message) {
     pieces = message.pieces ?? 0;
+    const title = String(message.title ?? "").trim();
+    find("job-title").textContent = title;
+    find("job-title").hidden = !title;
     lastAnnouncementTime = Date.now();
     find("progress").textContent = "";
     updateCount();
@@ -133,9 +136,10 @@ const onMessage = {
     if (!pieces) show("busy", "Casting your first piece", "Keep this page open and your screen on.");
   },
   finish() {
+    find("job-title").hidden = true;
+    find("job-title").textContent = "";
     if (pieces) {
       const message = pieces === 1 ? "1 piece cast" : `${pieces} pieces cast`;
-
       if (find("progress").textContent !== message) {
         find("progress").textContent = message;
       }
