@@ -116,8 +116,6 @@ const onMessage = {
   },
   job(message) {
     pieces = message.pieces ?? 0;
-    find("count").textContent = pieces;
-    find("count").hidden = !pieces;
     const title = String(message.title ?? "").trim();
     find("job-title").textContent = title;
     find("job-title").hidden = !title;
@@ -138,20 +136,18 @@ const onMessage = {
     if (!pieces) show("busy", "Casting your first piece", "Keep this page open and your screen on.");
   },
   finish() {
-      find("job-title").hidden = true;
-      find("job-title").textContent = "";
-      if (pieces) {
-        const message = pieces === 1 ? "1 piece cast" : `${pieces} pieces cast`;
-        if (find("progress").textContent !== message) {
-          find("progress").textContent = message;
-        }
-        updateCount(true);
-        const headline = pieces === 1 ? "piece cast. Well done, wizlet!" : "pieces cast. Well done, wizlet!";
-        show("happy", headline, "Stay for the next spell.");
-      } else {
-        rest();
+    find("job-title").hidden = true;
+    find("job-title").textContent = "";
+    if (pieces) {
+      const message = pieces === 1 ? "1 piece cast" : `${pieces} pieces cast`;
+      if (find("progress").textContent !== message) {
+        find("progress").textContent = message;
       }
-
+      updateCount(true);
+      show("happy", "Well done, wizlet!", "Stay for the next spell.");
+    } else {
+      rest();
+    }
   },
 };
 
